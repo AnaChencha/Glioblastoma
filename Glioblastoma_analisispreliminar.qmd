@@ -1,0 +1,46 @@
+---
+format: 
+  html:
+    fontsize: medium
+    embed-resources: true
+    html-table-processing: none
+    self-contained: true
+    toc: true
+    toc-title: Contents
+execute:
+  echo: false
+  warning: false
+---
+
+# Caracteristicas
+
+```{r}
+#| label: tbl-caracteristicas
+#| tbl-cap: Características de acuerdo a la edad en pacientes con glioblastoma
+
+Tabla_resumen <- Glioblastoma %>% 
+  select(edad_categoria, edad_dx, Tiempo_seguimiento, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano,
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica,  
+         Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas) %>% 
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
+                                               all_dichotomous() ~ "categorical")) %>% 
+  add_p()
+Tabla_resumen
+```
+
+Pongo las siguientes características para ver si véis algo de interés. 
+
+```{r}
+#| label: tbl-caracteristicas-2
+#| tbl-cap: Síntomas al debut y lóbulo en pacientes con glioblastoma
+
+Tabla_resumen_2 <- Glioblastoma %>%
+  select(edad_categoria, Sint_debut, lobulo) %>% 
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
+                                               all_dichotomous() ~ "categorical"))
+Tabla_resumen_2
+```
+

@@ -1,0 +1,17 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.csv
+*.txt
+*.xlsx
+*.docx
+*.html
+*.pdf
+*.png
+*.pptx
+*.dta
+*.rds
+.httr-oauth
+.DS_Store
+carpeta_personal/
