@@ -1,5 +1,5 @@
 #ANÁLISIS BASE DE DATOS GLIOBLASTOMA
-#Última actualización: 28/04/2025
+#Última actualización: 28/05/2026
 #Elaborado por: Ana Elsa Huerta
 
 #CARGAR LIBRERIAS y ARCHIVO ----
@@ -15,87 +15,91 @@ library(gtsummary)
 library(tidycmprsk)
 library(survminer)
 library(ggplot2)
+library(here)
+library(ggpubr)
 
-
-summarystat<- function(x) {
-  z1 <- mean(x, na.rm = TRUE)
-  z2<- median(x, na.rm = TRUE)
-  z3<- sd(x,na.rm = TRUE)
-  z4 <- min(x, na.rm = TRUE)
-  z5 <- max(x, na.rm = TRUE)
-  
-  return(c(mean=z1,median=z2,standard_dev=z3, min=z4, max=z5))
-}
-
-
-Glioblastoma <- read_xlsx("M:\\Glioblastoma\\Glioblastoma\\BdD 27.3.25 BUENA.xlsx", sheet = "Hoja3",
-                          col_names = TRUE)
-
-
-str(Glioblastoma)
+Glioblastoma <- read_xlsx(
+  here("Docs", "BdD 27.3.25 BUENA_analisis.xlsx"), sheet = "BBDD_analisis", col_names = TRUE)
 
 #He quitado aquellos pacientes que no tienen sexo ni edad
 Glioblastoma <- Glioblastoma %>%
-  select(-nhc) %>%
   drop_na(sexo) %>% 
   drop_na(edad_dx)
 Glioblastoma
 
 
-##Recodificaciones------
+#Recodificaciones------
 
-###Sexo------
+##Sexo------
 Glioblastoma$sexo <- recode(Glioblastoma$sexo,
                             "1" = "hombre", "2" = "mujer")
 
-###Edad-----
+##Edad-----
 
 Glioblastoma <- Glioblastoma  %>% mutate (edad_categoria =
                                             case_when(
-                                              edad_dx < 70 ~ "1",
-                                              edad_dx >= 70 ~ "2"),
+                                              edad_dx <= 70 ~ "1",
+                                              edad_dx > 70 ~ "2"),
                                           edad_categoria = factor(edad_categoria,
-                                                                  labels = c("<70", ">=70"))
+                                                                  labels = c("<=70", ">70"))
 )
 
 
-###ki-67------ 
-#Proliferation index: more than 30 is considering as high
-
-Glioblastoma <- Glioblastoma  %>% mutate (cat_ki_67 =
+Glioblastoma <- Glioblastoma  %>% mutate (edad_categoria_2 =
                                             case_when(
-                                              ki_67_por <= 30 ~ "1",
-                                              ki_67_por >30 ~ "2"),
-                                          cat_ki_67 = factor(cat_ki_67,
-                                                                  labels = c("<=30", ">30"))
+                                              edad_dx < 45 ~ "1",
+                                              edad_dx >= 45 ~ "2"),
+                                          edad_categoria_2 = factor(edad_categoria_2,
+                                                                  labels = c("<45", ">=45"))
+)
+
+##Numero líneas------
+
+Glioblastoma <- Glioblastoma  %>% mutate (num_lineas_categoria =
+                                            case_when(
+                                              num_total_lineas == 0 ~ "0",
+                                              num_total_lineas == 1 ~ "1-2",
+                                              num_total_lineas == 2 ~ "1-2",
+                                              num_total_lineas > 2 ~ ">2"),
+                                          num_lineas_categoria = factor(num_lineas_categoria,
+                                                                  levels = c("0", "1-2", ">2"))
 )
 
 
-###Anticomiciales
+##Anticomiciales-----
 
 Glioblastoma$anticomiciales <- recode(Glioblastoma$anticomiciales,
                                                "0" = "no", "1" = "si")
 
 
+##Antiangiogenicos------
 
-###Crisis epiléptica al debut ----
+Glioblastoma <- Glioblastoma %>% 
+  mutate(recibe_antiang = case_when(recibe_antiang == 0 ~ "no",
+                                    recibe_antiang == 1 ~"si"),
+         respuesta_antiagio = case_when(respuesta_antiagio == 0 ~"no responde",
+                                        respuesta_antiagio == 1 ~ "responde", 
+                                        respuesta_antiagio == 2 ~ "no recibe",
+                                        respuesta_antiagio == 3 ~ "recibe, no evaluada"))
+
+  
+##Crisis epiléptica al debut ----
 
 
 Glioblastoma$Crisis_epilep_debut <- recode(Glioblastoma$Crisis_epilep_debut,
                                       "0" = "no", "1" = "si")
 
 
-###Categorizar esquema tratamiento en 1a lína
-
+##Tratamiento-----
 Glioblastoma$Tto_esquema <- recode(Glioblastoma$Tto_ESQUEMA_linea1,
-                                  "0" = "no tratado", "1" = "sTUPP",
+                                  "0" = "no tratado", "1" = "STUPP",
                                   "2" = "PERRY", "3" = "TMZ mono", "4" = "RT-QT secu",
                                   "5" = "RT exclusiva", "6" = "fallecido antes", "7" = "Coombs"
                                   )
 
 
 
-###Categorizar síntomas al debut
+##Síntomas debut------
 
 Glioblastoma$Sint_debut <- recode(Glioblastoma$Sint_debut,
                                            "1" = "hemiparesia", "2" = "hemiparesia+dis",
@@ -112,9 +116,9 @@ Glioblastoma$Sint_debut <- recode(Glioblastoma$Sint_debut,
 
 
 
-###Antecedentes Patológicos------
+##Antecedentes Patológicos------
 
-##SNC si o no-----
+###SNC si o no-----
 
 
 Glioblastoma <- Glioblastoma  %>% mutate (AP_SNC =
@@ -138,21 +142,68 @@ Glioblastoma <- Glioblastoma  %>% mutate (AP_SNC =
                                               AP == 17 ~ "SNC", 
                                               TRUE ~ "no AP"),
                                           AP_SNC = factor(AP_SNC,
+                                                          levels = c("SNC", "No SNC", "no AP"))
+)
+
+#En esta siguiente clasificación me he quitado los que no tienen AP y solo centrándonos en los que tienen
+Glioblastoma <- Glioblastoma  %>% mutate (AP_SNC_2 =
+                                            case_when(
+                                              AP == 1 ~ "No SNC",
+                                              AP == 2 ~ "No SNC",
+                                              AP == 3 ~ "No SNC",
+                                              AP == 4 ~ "No SNC",
+                                              AP == 5 ~ "No SNC",
+                                              AP == 6 ~ "No SNC",
+                                              AP == 7 ~ "No SNC",
+                                              AP == 8 ~ "SNC",
+                                              AP == 9 ~ "No SNC", 
+                                              AP == 10 ~ "No SNC",
+                                              AP == 11 ~ "No SNC", 
+                                              AP == 12 ~ "SNC",
+                                              AP == 13 ~ "SNC",
+                                              AP == 14 ~ "No SNC",
+                                              AP == 15 ~ "No SNC",
+                                              AP == 16 ~ "No SNC", 
+                                              AP == 17 ~ "SNC"),
+                                          AP_SNC_2 = factor(AP_SNC_2,
                                                           levels = c("SNC", "No SNC"))
 )
 
-Glioblastoma %>% 
-  count(AP_SNC)
 
-str(Glioblastoma)
 
-View(Glioblastoma[c("AP", "AP_SNC", "AP_CV")])
 
-##CV si o no-----
+
+###CV si o no-----
 
 Glioblastoma <- Glioblastoma  %>% mutate (AP_CV =
                                             case_when(
-                                              AP == 0 ~ "no AP",
+                                              AP == 1 ~ "No CV",
+                                              AP == 2 ~ "CV",
+                                              AP == 3 ~ "No CV",
+                                              AP == 4 ~ "No CV",
+                                              AP == 5 ~ "No CV",
+                                              AP == 6 ~ "CV",
+                                              AP == 7 ~ "CV",
+                                              AP == 8 ~ "CV",
+                                              AP == 9 ~ "CV", 
+                                              AP == 10 ~ "No CV",
+                                              AP == 11 ~ "CV", 
+                                              AP == 12 ~ "No CV",
+                                              AP == 13 ~ "CV",
+                                              AP == 14 ~ "CV",
+                                              AP == 15 ~ "CV",
+                                              AP == 16 ~ "CV", 
+                                              AP == 17 ~ "CV",
+                                              TRUE ~ "no AP"),
+                                          AP_CV = factor(AP_CV,
+                                                          levels = c("CV", "No CV", "no AP"))
+)
+
+
+#En esta siguiente clasificación me he quitado los que no tienen AP y solo centrándonos en los que tienen
+
+Glioblastoma <- Glioblastoma  %>% mutate (AP_CV_2 =
+                                            case_when(
                                               AP == 1 ~ "No CV",
                                               AP == 2 ~ "CV",
                                               AP == 3 ~ "No CV",
@@ -170,26 +221,32 @@ Glioblastoma <- Glioblastoma  %>% mutate (AP_CV =
                                               AP == 15 ~ "CV",
                                               AP == 16 ~ "CV", 
                                               AP == 17 ~ "CV"),
-                                          AP_CV = factor(AP_CV,
-                                                          levels = c("CV", "No CV"))
+                                          AP_CV_2 = factor(AP_CV_2,
+                                                         levels = c("CV", "No CV"))
 )
 
-Glioblastoma$Tipo_reseccion_tumoral_IQ <- recode(Glioblastoma$Tipo_reseccion_tumoral_IQ,
-                                         "1" = "total", "2" = "subtotal", 
-                                         "3" = "parcial", "4" = "biopsiado")
 
-Glioblastoma$Tipo_reseccion_tumoral_IQ <- factor(Glioblastoma$Tipo_reseccion_tumoral_IQ, levels = c("total", "subtotal",
-                                                                                    "parcial", "biopsiado"))
-#Hay un 0 y lo he puesto como "no especificado"
-Glioblastoma$Resto_tumoral_RM_postquirurgica <- recode(Glioblastoma$Resto_tumoral_RM_postquirurgica,
-                                        "1" = "total", "2" = "subtotal", 
-                                        "3" = "parcial", "4" = "biopsiado")
+##Resección tumoral -----
 
-#"5" = "duda", .default= "no espeficado")
+#En tipo_reseccion_tumoral_IQ hay un 0, que no está clasificado. 
+#La 5 duda, en Tipo_reseccion_tumoral_IQ está como "total", no la he tomado en cuenta con la clasificación por RM. 
 
-Glioblastoma$Resto_tumoral_RM_postquirurgica <- factor(Glioblastoma$Resto_tumoral_RM_postquirurgica, levels = c("total", "subtotal",
-                                                                                  "parcial", "biopsiado", "duda", "no especificado")
-                                                       )
+Glioblastoma <- Glioblastoma %>% 
+  mutate(Tipo_reseccion_tumoral_IQ = factor(Tipo_reseccion_tumoral_IQ, 
+                                            levels = c("1", "2", "3", "4"),
+                                            labels = c ("total", "subtotal", "parcial", "biopsiado")),
+         Tipo_reseccion_tumoral_IQ_2 = case_when(Tipo_reseccion_tumoral_IQ == "total" | 
+                                                   Tipo_reseccion_tumoral_IQ == "subtotal" |
+                                                   Tipo_reseccion_tumoral_IQ == "parcial" ~ "cirugia",
+                                                 Tipo_reseccion_tumoral_IQ == "biopsiado" ~ "biopsia"),
+         Resto_tumoral_RM_postquirurgica = factor(Resto_tumoral_RM_postquirurgica, 
+                                                  levels = c("1", "2", "3", "4"),
+                                                  labels = c ("total", "subtotal", "parcial", "biopsiado")),
+         Reintervenidos = factor(Reintervenidos,
+                                 levels = c("0", "1"), 
+                                 labels = c("no", "si"))
+)
+
 
 ##Evento trombótico------
 
@@ -197,671 +254,708 @@ Glioblastoma$Evento_TVP_TE_sang_trom <- recode(Glioblastoma$Evento_TVP_TE_sang_t
                                                "0" = "no", "1" = "si")
 
 ##Molecular-------
-##Metilación MGMT (2 que es no realizado)
+#En las mutaciones el "2" es no realizado, al recodificar será NA, para no tener una tercera categoría. 
 
-Glioblastoma$MGMT_molec <- recode(Glioblastoma$MGMT_molec,
-                                  "0" = "no metilado", "1" = "hipermetilado", "2" = "no realizado")
+###Metilación/Mutaciones ----- 
 
-Glioblastoma$Metilacion_MGMT_IHQ <- recode(Glioblastoma$Metilacion_MGMT_IHQ,
-                                  "0" = "no metilado", "1" = "hipermetilado", "2" = "no realizado")
+Glioblastoma <- Glioblastoma %>% 
+  mutate(MGMT_molec = factor(MGMT_molec, levels = c("0", "1"), labels = c("no metilado", "hipermetilado")),
+         Metilacion_MGMT_IHQ = factor(Metilacion_MGMT_IHQ, levels = c("0", "1"), labels = c("no metilado", "hipermetilado")),
+         Metilacion_MGMT_Resumen = factor(Metilacion_MGMT_Resumen, levels = c("0", "1"), labels = c("no metilado", "hipermetilado"))
+  ) %>% 
+  mutate(Mut_IDH_Resumen = factor(Mut_IDH_Resumen, levels = c("0", "1"), labels = c("no mutado", "mutado")),
+         Mut_p53 = factor(Mut_p53, levels = c("0", "1"), labels = c("no mutado", "mutado")),
+         Mut_ATRX = factor(Mut_ATRX, levels = c("0", "1"), labels = c("no mutado", "mutado")), 
+         Mut_TERT = factor(Mut_TERT, levels = c("0", "1"), labels = c("no mutado", "mutado"))
+         )#En p53, ATRX el 3 además es pos-parcheado y 4 no valorable, ahora están como NA, a tomar en cuenta. 
+  
+###ik y ki67-----
 
-Glioblastoma$Metilacion_MGMT_Resumen <- recode(Glioblastoma$Metilacion_MGMT_Resumen,
-                                               "0" = "no metilado", "1" = "hipermetilado", "2" = "no realizado")
-
-
-#Mutación IDH -- Ya sea IDH1 o IDH2 o las dos
-Glioblastoma$Mut_IDH_Resumen <- recode(Glioblastoma$Mut_IDH_Resumen,
-                                       "0" = "no mutado", "1" = "mutado", "2" = "no realizado")
-
-Glioblastoma$Mut_p53 <- recode(Glioblastoma$Mut_p53,
-                               "0" = "no mutado", "1" = "mutado", "2" = "no realizado")
-
-#"2" = "no realizado",
-#"3" = "pos-parcheado", "4" = "no valorable"
-
-Glioblastoma$Mut_ATRX <- recode(Glioblastoma$Mut_ATRX,
-                               "0" = "no mutado", "1" = "mutado", "2" = "no realizado")
-
-
-#"3" = "pos-parcheado", "4" = "no valorable"
-
-Glioblastoma$Mut_TERT <- recode(Glioblastoma$Mut_TERT,
-                                "0" = "no mutado", "1" = "mutado", "2" = "no realizado")
-
-
-Glioblastoma %>% 
-  count(Mut_IDH_Resumen)
-
-
-
-Glioblastoma <- Glioblastoma  %>% 
-  mutate (ik_categoria = case_when(dx_indice_K >= 80 ~ "1",
+Glioblastoma <- Glioblastoma %>%
+  mutate(ik_categoria = case_when(dx_indice_K >= 80 ~ "1",
                                    dx_indice_K < 80 ~ "2"),
-          ik_categoria = factor(ik_categoria, labels = c("80-100", "<80")))
-
-Glioblastoma <- Glioblastoma  %>% 
+         ik_categoria = factor(ik_categoria, labels = c("80-100", "<80"))
+         ) %>% 
   mutate (ik_categoria_fin1L = case_when(IKarnofski_final_1L >= 80 ~ "1",
                                          IKarnofski_final_1L < 80 ~ "2"),
-          ik_categoria_fin1L = factor(ik_categoria_fin1L, labels = c("80-100", "<80")))
-
-Glioblastoma <- Glioblastoma  %>% 
+          ik_categoria_fin1L = factor(ik_categoria_fin1L, labels = c("80-100", "<80"))
+          ) %>% 
   mutate (ki67_categoria = case_when(ki_67_por < 30 ~ "1",
                                      ki_67_por >= 30 ~ "2"),
-          ki67_categoria = factor(ki67_categoria, labels = c("<30", ">=30")))
+          ki67_categoria = factor(ki67_categoria, labels = c("<30", ">=30"))
+          )#Proliferation index: more than 30 is considering as high
+
+##Datos RM--------
+
+#En Afectacion_meningea y Afectacion_epe hay un "9" que se clasificó como NA
+#Comprobar que la clasificación que he puesto en multifocalidad sea correcta
+Glioblastoma <- Glioblastoma %>% 
+  mutate(lateralidad = factor(lateralidad,
+                              levels = c("0", "1", "2", "3"), 
+                              labels = c("derecha", "izquierda", "central", "bilateral")),
+         Afectacion_meningea = factor(Afectacion_meningea,
+                                      levels = c("0", "1"),
+                                      labels = c("no", "si")),
+         Afectacion_epe = factor(Afectacion_epe,
+                                 levels = c("0", "1"),
+                                 labels = c("no", "si")),
+         multifocalidad = factor(multifocalidad,
+                                 levels = c("0", "1"),
+                                 labels = c("no", "si")),
+         efecto_masa_dx = factor(efecto_masa_dx,
+                                 levels = c("0", "1", "2"),
+                                 labels = c("no/leve", "moderado", "importante")),
+         edema = factor(edema, levels = c("0", "1", "2"),
+                        labels = c("no/leve", "moderado", "importante"))
+)
+
+###Lóbulo----
+
+Glioblastoma <- Glioblastoma %>% 
+  mutate(lobulo = factor(lobulo,
+                              levels = c("1", "2", "3", "4", 
+                                         "5", "6", "7", "8", 
+                                         "9", "10", "11", "12", 
+                                         "13", "14", "15", "16", 
+                                         "17", "18", "19"), 
+                              labels = c("frontal", "frontoparietal", "frontotemporal", "parietal",
+                                         "parietooccipital", "parieto-temporal", "temporal", "temporo-occipital",
+                                         "occipital", "ganglios basales", "cuerpo calloso", "insula",
+                                         "temporoparietal", "talamo", "hipocampo", "multiples",
+                                         "transcalloso", "atrio ventricular", "tronco")),
+         lobulo_group = case_when(lobulo == "frontal" ~ "frontal",
+                                  lobulo == "frontoparietal" ~ "frontal",
+                                  lobulo == "frontotemporal" ~ "frontal",
+                                  lobulo == "parietal" ~ " parietal", 
+                                  lobulo == "parietooccipital" ~ " parietal",
+                                  lobulo == "parieto-temporal" ~"parietal",
+                                  lobulo == "temporal" ~ "temporal",
+                                  lobulo == "temporo-occipital" ~ "temporal",
+                                  lobulo == "occipital" ~ "occipital",
+                                  lobulo == "temporal" ~ "temporal",
+                                  lobulo == "ganglios basales" ~ "ganglios basales",
+                                  lobulo == "cuerpo calloso" ~ "cuerpo calloso",
+                                  lobulo == "insula" ~ "temporal", 
+                                  lobulo == "temporoparietal" ~ "temporal",
+                                  lobulo == "talamo" ~ "ganglios basales",
+                                  lobulo == "hipocampo" ~ "temporal", 
+                                  lobulo == "transcalloso" ~ "cuerpo calloso",
+                                  lobulo == "atrio ventricular" ~ "temporal", 
+                                  lobulo == "tronco" ~ "troco cerebral",
+                                  lobulo == "multiples" ~ "multiples")
+  )
 
 
-Glioblastoma %>% 
-  count(ki67_categoria)
 
-#str(Glioblastoma)
+###Pseudoprogresion------
+#Hay como código también 2 que sería "no realizada" y 99 que supongo es que no hay datos, estos se han quedado como NA
 
-##Tabla Resumen ----
+Glioblastoma <- Glioblastoma %>% 
+  mutate(Datos_pseudo_PGR = case_when(Datos_pseudo_PGR == 0 ~ "no",
+                                      Datos_pseudo_PGR == 1 ~ "si"))
 
-Tabla_resumen <- Glioblastoma %>% 
-  select(edad_categoria, edad_dx, Tiempo_seguimiento, sexo, AP_SNC, AP_CV, 
-         Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica, Evento_TVP_TE_sang_trom, 
-         Metilacion_MGMT_Resumen, ki67_categoria, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
-         ik_categoria_fin1L, ki67_categoria) %>% 
-  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous")) %>% 
+
+##Supervivencia------
+
+Glioblastoma_DB <- Glioblastoma %>% 
+  
+  #Para poner NA en OS en casos que no cuadran
+  mutate(OS_mo = case_when(
+    tto_fech_inicio == "0" | 
+      is.na(tto_fech_inicio) | 
+      is.na(fecha_exitus) & is.na(seg_f_ultima_revision) |
+      Tto_esquema == "no tratado" |
+      Tto_esquema == "fallecido antes" ~ NA,
+    TRUE ~ OS_mo),
+    OS_days = case_when(
+      tto_fech_inicio == "0" | 
+        is.na(tto_fech_inicio) | 
+        is.na(fecha_exitus) & is.na(seg_f_ultima_revision) |
+        Tto_esquema == "no tratado" |
+        Tto_esquema == "fallecido antes" ~ NA,
+      TRUE ~ OS_days)
+    ) %>% 
+  
+  #Para poner NA en ILP en casos que no cuadran
+  mutate(ILP_TMZ_1L_mo = case_when(
+    tto_fech_inicio == "0" |
+      is.na(tto_fech_inicio) |
+      is.na(Fecha_ILP_1aL_1avez) |
+      Tto_esquema == "no tratado" |
+      Tto_esquema == "fallecido antes" ~ NA,
+    TRUE ~ ILP_TMZ_1L_mo), 
+    ILP_TMZ_1L_days = case_when(
+      tto_fech_inicio == "0" |
+        is.na(tto_fech_inicio) |
+        is.na(Fecha_ILP_1aL_1avez) |
+        Tto_esquema == "no tratado" |
+        Tto_esquema == "fallecido antes" ~ NA,
+      TRUE ~ ILP_TMZ_1L_days)
+    )
+  
+##Corticoides
+
+#Convertir a numérico corticoides
+
+Glioblastoma_DB <- Glioblastoma_DB %>% 
+  mutate(across(c(DX_dosis_MIN, DX_dosis_cortis_MAX), as.numeric))
+
+
+###Queries-------
+#Calculé de nuevo la supervivencia y la PFS, hay cosas que no me cuadran
+
+
+
+OS_queries <- Glioblastoma %>% 
+  select(Campo1, nhc, exitus, fecha_exitus, seg_f_ultima_revision, Tto_esquema, tto_fech_inicio, OS_days, OS_mo) %>% 
+  filter(tto_fech_inicio == "0" | 
+           is.na(tto_fech_inicio) | 
+           is.na(fecha_exitus) & is.na(seg_f_ultima_revision) |
+           Tto_esquema == "no tratado" |
+           Tto_esquema == "fallecido antes")
+
+
+ILP_queries <- Glioblastoma %>%  
+  select(Campo1, nhc, Progresion_a1Lcon_TMZ, Tto_esquema, tto_fech_inicio, Fecha_ILP_1aL_1avez, ILP_TMZ_1L_days, ILP_TMZ_1L_mo) %>% 
+  filter(tto_fech_inicio == "0" |
+           is.na(tto_fech_inicio) |
+           is.na(Fecha_ILP_1aL_1avez) |
+           Tto_esquema == "no tratado" |
+           Tto_esquema == "fallecido antes")
+  
+
+setwd("M:/Glioblastoma/Glioblastoma/Datasets")
+writexl::write_xlsx(
+  list("Glioblastoma_DB" = Glioblastoma_DB,  
+       "OS_queries" = OS_queries,
+       "ILP_queries" = ILP_queries),
+       "Glioblastoma_report.xlsx")
+
+##A partir de aquí empecé a trabajar este archivo en el quarto file para hacer un reporte. Lo de abajo son las pruebas...
+
+
+Glioblastoma_DB %>%  count(Tipo_reseccion_tumoral_IQ)                    
+Glioblastoma_DB %>% count(Resto_tumoral_RM_postquirurgica)
+
+#Tabla Resumen ----
+
+##General------
+
+here()
+
+Tabla_resumen_1 <- Glioblastoma %>% 
+  select(edad_dx, Tto_esquema, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano, lobulo_group, Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica, Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, DX_dosis_MIN, DX_dosis_cortis_MAX, PREtto_cortic_visita1Onco, anticomiciales) %>% 
+  tbl_summary(type = list(where(is.numeric) ~ "continuous",
+                          all_dichotomous() ~ "categorical"),
+              statistic = list(all_continuous() ~ "{mean} ({sd})")) 
+Tabla_resumen_1
+
+Tabla_resumen_1b <- Glioblastoma %>% 
+  select(edad_dx, Tto_esquema, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano, lobulo_group, Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica, Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, DX_dosis_MIN, DX_dosis_cortis_MAX, PREtto_cortic_visita1Onco, anticomiciales) %>% 
+  tbl_summary(type = list(where(is.numeric) ~ "continuous",
+                          all_dichotomous() ~ "categorical")) 
+Tabla_resumen_1b
+
+##Cat: 70 años-----
+
+Tabla_resumen_2 <- Glioblastoma %>% 
+  select(edad_categoria, edad_dx, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano, lobulo_group,
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica,  
+         Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, DX_dosis_MIN, DX_dosis_cortis_MAX, 
+         PREtto_cortic_visita1Onco, anticomiciales) %>% 
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
+                                               all_dichotomous() ~ "categorical"),
+              statistic = list(all_continuous() ~ "{mean} ({sd})")) %>% 
+  add_p(all_continuous() ~ "t.test")
+Tabla_resumen_2
+
+
+##Cat: 45 años-----
+
+Tabla_resumen_b <- Glioblastoma %>% 
+  select(edad_categoria_2, edad_dx, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano,
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica,  
+         Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria) %>% 
+  tbl_summary(by = edad_categoria_2, type = list(where(is.numeric) ~ "continuous",
+                                               all_dichotomous() ~ "categorical")) %>% 
   add_p()
-Tabla_resumen
+Tabla_resumen_b
 
 
+##According sex--------
 
-#ANÁLSIS SUPERVIVENCIA
+Tabla_resumen_3 <- Glioblastoma %>% 
+  select(edad_categoria, edad_dx, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano, lobulo_group, 
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica,  
+         Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria,
+         DX_dosis_MIN, DX_dosis_cortis_MAX, PREtto_cortic_visita1Onco, anticomiciales) %>% 
+  tbl_summary(by = sexo, type = list(where(is.numeric) ~ "continuous",
+                                     all_dichotomous() ~ "categorical"),
+              statistic = list(all_continuous() ~ "{mean} ({sd})")) %>% 
+  add_p(all_continuous() ~ "t.test")
+Tabla_resumen_3
+
+Tabla_resumen_4 <- Glioblastoma %>% 
+  filter(sexo == "mujer") %>% 
+  select(edad_categoria, edad_dx, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano, lobulo_group, 
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica,  
+         Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria,
+         DX_dosis_MIN, DX_dosis_cortis_MAX, PREtto_cortic_visita1Onco, anticomiciales) %>% 
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
+                                               all_dichotomous() ~ "categorical"),
+              statistic = list(all_continuous() ~ "{mean} ({sd})")) %>% 
+  add_p(all_continuous() ~ "t.test")
+Tabla_resumen_4
+
+Tabla_resumen_5 <- Glioblastoma %>% 
+  filter(sexo == "hombre") %>% 
+  select(edad_categoria, edad_dx, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano, lobulo_group, 
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica,  
+         Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria,
+         DX_dosis_MIN, DX_dosis_cortis_MAX, PREtto_cortic_visita1Onco, anticomiciales) %>% 
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
+                                               all_dichotomous() ~ "categorical"),
+              statistic = list(all_continuous() ~ "{mean} ({sd})")) %>% 
+  add_p(all_continuous() ~ "t.test")
+Tabla_resumen_5
+
+Tabla_resumen_sexo <- Glioblastoma_DB %>% 
+  filter(edad_categoria == ">70") %>% 
+  select(sexo, edad_dx, Tto_esquema, AP_SNC_2, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano, lobulo_group,
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2, Resto_tumoral_RM_postquirurgica,  
+         Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, DX_dosis_MIN, DX_dosis_cortis_MAX, 
+         PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR) %>% 
+  tbl_summary(by = sexo, type = list(where(is.numeric) ~ "continuous2",
+                                     all_dichotomous() ~ "categorical")) %>% 
+  add_p(all_continuous() ~ "t.test")
+Tabla_resumen_sexo
+
+#Supervivencia-----
+
 
 ##Supervivencia global -------
 
-str(Glioblastoma)
+Glioblastoma_DB <- read_xlsx(
+  here("Analisis", "Glioblastoma_report.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
 
-Glioblastoma <- Glioblastoma %>%
-  drop_na(Tiempo_seguimiento)%>%
-  drop_na(exitus) 
-  #mutate_at(c("sexo", "edad_categoria"), as.factor)
-Glioblastoma
-
-Glioblastoma$exitus <- recode(Glioblastoma$exitus,
-                                      "0" = 0, "1" = 1)
-
-
-Glioblastoma_prueba <- Glioblastoma %>%
-  drop_na(Tiempo_seguimiento)%>%
+Glioblastoma_surv <- Glioblastoma_DB %>% 
   drop_na(exitus) %>% 
-  filter(Tiempo_seguimiento <= 100)
-#mutate_at(c("sexo", "edad_categoria"), as.factor)
-Glioblastoma_prueba
+  drop_na(OS_mo) %>% 
+  mutate(Tipo_reseccion_tumoral_IQ = 
+           factor(
+             Tipo_reseccion_tumoral_IQ, levels = c("biopsiado", "parcial", "subtotal", "total")
+           ),
+         Resto_tumoral_RM_postquirurgica = 
+           factor(
+             Resto_tumoral_RM_postquirurgica, levels = c("biopsiado", "parcial", "subtotal", "total")
+           )
+  )
 
-Glioblastoma %>% 
-  
-View(Glioblastoma)
+Glioblastoma_surv_joven <- Glioblastoma_surv %>% 
+  filter(edad_categoria == "<=70")
 
-str(Glioblastoma$Tiempo_seguimiento)
+Glioblastoma_surv_nojoven <- Glioblastoma_surv %>% 
+  filter(edad_categoria == ">70")
 
-sexo <- Glioblastoma %>%
-  count(sexo) %>%
-  mutate(percent= n/sum(n)*100)
-sexo
 
-Supervivencia_global <- survfit(Surv(Tiempo_seguimiento, exitus)~1,
-                         data=Glioblastoma)
-Supervivencia_global
+Supervivencia_sexo_elderly <- survfit(Surv(OS_mo, exitus)~sexo,
+                                      data = Glioblastoma_surv_nojoven)
+Supervivencia_sexo_elderly
 
-median(Glioblastoma$Tiempo_seguimiento)
+ggsurvplot(Supervivencia_sexo_elderly, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+           risk.table = TRUE, break.time.by = 6, xlim = c(0,96),
+           surv.scale = "percent", 
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
 
-ggsurvplot(Supervivencia_global, font.x = c(20, "bold"), font.y = c(20, "bold"),
-           ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "N= 240; Median OS = 32.1 mo", surv.median.line = "hv",
-           legend = "none", risk.table = TRUE)
+Glioblastoma_surv <- Glioblastoma_DB %>% 
+  drop_na(exitus) %>% 
+  drop_na(OS_mo) %>% 
+  mutate(Tipo_reseccion_tumoral_IQ = 
+           factor(
+             Tipo_reseccion_tumoral_IQ, levels = c("biopsiado", "parcial", "subtotal", "total")
+             ),
+         Resto_tumoral_RM_postquirurgica = 
+           factor(
+             Resto_tumoral_RM_postquirurgica, levels = c("biopsiado", "parcial", "subtotal", "total")
+           )
+         )
 
-Glioblastoma %>%  
-  count(edad_categoria, exitus)
-
-#Supervivencia edad ----
-
-Supervivencia_edad <- survfit(Surv(Tiempo_seguimiento, exitus)~edad_categoria,
-                          data=Glioblastoma)
-Supervivencia_edad
-
-summarystat(Glioblastoma$edad_dx)
+Supervivencia_edad <- survfit(Surv(OS_mo, exitus)~edad_categoria,
+                              data = Glioblastoma_surv)
 
 ggsurvplot(Supervivencia_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "Median OS = 14 mo (<70) and 8 mo (>=70)", surv.median.line = "hv",
-           font.tickslab = c(20), legend = "none", risk.table = TRUE, 
-           break.time.by = 25, xlim = c(0,250),  
+           caption = "N= 206; Median OS: <=70y 14 mo vs >70y 10 mo", surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+           surv.scale = "percent",
            pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
 
 
 
-Modelo1 <- coxph(Surv(OS_meses, exitus)~ edad_categoria + Evento_TVP_TE_sang_trom + AP_SNC, 
-                 data = Glioblastoma)
-Modelo1
+#Supervivencia: tipo reseccion--------
+
+Glioblastoma_surv_joven <- Glioblastoma_surv %>% 
+  filter(edad_categoria == "<=70")
+
+Glioblastoma_surv_nojoven <- Glioblastoma_surv %>% 
+  filter(edad_categoria == ">70")
+
+
+
+Supervivencia_reseccion <- survfit(Surv(OS_mo, exitus)~Tipo_reseccion_tumoral_IQ,
+                                   data = Glioblastoma_surv)
+
+ggsurvplot(Supervivencia_reseccion, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+           risk.table = FALSE, break.time.by = 6, xlim = c(0,216),
+           surv.scale = "percent", legend.labs = c("Biopsiado", "Parcial", "Subtotal", "Total"),
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+
+
+Supervivencia_reseccion_2 <- survfit(Surv(OS_mo, exitus)~Tipo_reseccion_tumoral_IQ,
+                                     data = Glioblastoma_surv_joven)
+
+Supervivencia_reseccion_3 <- survfit(Surv(OS_mo, exitus)~Tipo_reseccion_tumoral_IQ,
+                                     data = Glioblastoma_surv_nojoven)
+
+ggsurvplot(Supervivencia_reseccion_2, font.x = c(20, "bold"), font.y = c(20, "bold"),
+                ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+                risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+                surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+                pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55),
+                title = "OS in the group <= 70 y")
+
+ggsurvplot(Supervivencia_reseccion_3, font.x = c(20, "bold"), font.y = c(20, "bold"),
+                ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+                risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+                surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+                pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55),
+                title = "OS in the group > 70 y")
+
+
+
+
+
+
+Glioblastoma_surv_recode <- Glioblastoma_surv %>%
+  mutate(Tipo_reseccion_tumoral_IQ = case_when(Tipo_reseccion_tumoral_IQ == "total" ~ "total",
+                                               Tipo_reseccion_tumoral_IQ == "subtotal" ~ "subtotal/parcial",
+                                               Tipo_reseccion_tumoral_IQ == "parcial" ~ "subtotal/parcial",
+                                               Tipo_reseccion_tumoral_IQ == "biopsiado" ~ "biopsiado")
+         )
+
+
+Supervivencia_reseccion2 <- survfit(Surv(OS_mo, exitus)~Tipo_reseccion_tumoral_IQ,
+                                   data=Glioblastoma_surv_recode)
+
+ggsurvplot(Supervivencia_reseccion2, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+           risk.table = TRUE, break.time.by = 10, xlim = c(0,216),
+           surv.scale = "percent", legend.labs = c("Biopsiado", "Subtotal/parcial", "Total"),
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+
+#PFS-------
+
+
+Glioblastoma_PFS_excluded <- Glioblastoma %>%
+  drop_na(ILP_TMZ_1L_days)%>%
+  drop_na(Progresion_a1Lcon_TMZ) %>% 
+  filter(ILP_TMZ_1L_days < 0) %>% 
+  mutate(Progresion_a1Lcon_TMZ = factor(Progresion_a1Lcon_TMZ, levels = c("0", "1"), 
+                                        labels = c("No progresa", "Progresa")))
+
+
+
+Tabla_excluded_PFS <- Glioblastoma_PFS_excluded %>% 
+  select(edad_dx, Tto_esquema, ILP_TMZ_1L_days, Progresion_a1Lcon_TMZ, sexo) %>% 
+  tbl_summary(by = Progresion_a1Lcon_TMZ, type = list(where(is.numeric) ~ "continuous",
+                          all_dichotomous() ~ "categorical")) 
+Tabla_excluded_PFS
+
+
+##PFS global--------
+
+
+
+Glioblastoma_PFS <- Glioblastoma_DB %>% 
+  drop_na(Progresion_a1Lcon_TMZ) %>% 
+  drop_na(ILP_TMZ_1L_mo)
+
+
+PFS_edad <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~edad_categoria,
+                    data = Glioblastoma_PFS)
+
+ggsurvplot(PFS_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "PFS probability", xlab = "Time in months",
+           caption = "N= 198; Median PFS: <70y 1 mo vs >=70y 0 mo", surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 10, xlim = c(0,165),
+           surv.scale = "percent",
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+
+
+
+#GRAFICOS supervivencia-----
+
+setwd("M:/Glioblastoma/Glioblastoma") #Fijar directorio
+#dir.create("Graficos/") #Para crear una carpeta
+
+pdf("Graficos/KaplanMeier.pdf", width = 16, height = 8, onefile = TRUE)
+
+ggsurvplot(Supervivencia_global, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "Overall survival probability", xlab = "Time in months",
+           caption = "N= 240; Median OS: 13 mo", surv.median.line = "hv",
+           legend = "none", break.time.by = 6, xlim = c(0,216),
+           surv.scale = "percent",
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+
+ggsurvplot(Supervivencia_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "Overall survival probability", xlab = "Time in months",
+           caption = "N= 240; Median OS: <70y 14 mo vs >=70y 8 mo", surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+           surv.scale = "percent",
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+
+
+ggsurvplot(Supervivencia_ik, font.x = c(16, "bold"), font.y = c(16, "bold"),
+           ylab = "Overall survival probability", xlab = "Time in months",
+           caption = "Median OS = 14 mo (ik 80-100) and 6 mo (ik <80)", surv.median.line = "hv",
+           font.tickslab = c(12), legend = "none", risk.table = TRUE, 
+           break.time.by = 6, xlim = c(0,216),
+           pval=TRUE, pval.method = TRUE,
+           surv.scale = "percent",
+           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+
+
+
+ggsurvplot(Supervivencia_sexo, font.x = c(16, "bold"), font.y = c(16, "bold"),
+           ylab = "Overall survival probability", xlab = "Time in months",
+           caption = "Median OS = 13 mo (man) and 12 mo (woman)", surv.median.line = "hv",
+           font.tickslab = c(12), legend = "none", risk.table = TRUE, 
+           break.time.by = 6, xlim = c(0,216),
+           pval=TRUE, pval.method = TRUE,
+           surv.scale = "percent",
+           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+
+dev.off()
+
+#Regresion Cox----
+
+#para generar el modelo fui metiendo cada una de estas variables predictoras que he seleccionado en orden y fui eligiendo aquellas
+#que mejoraran el modelo. 
+
+str(Glioblastoma_surv)
+
+##Modelo 1-----
+
+coxph(Surv(OS_mo, exitus)~ AP_CV, data = Glioblastoma_surv) %>% 
+  tbl_regression(exp = TRUE)
+
+coxph(Surv(OS_mo, exitus)~num_lesiones, data = Glioblastoma_surv) %>% 
+  tbl_regression(exp = TRUE)
+
+Modelo1 <-coxph(Surv(OS_mo, exitus)~ 1 + AP_CV_2 + Afectacion_epe + lateralidad + num_lesiones + tamano + edema +
+                  Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria, ties = "efron",
+                data = as.data.frame(Glioblastoma_surv))
+
+Modelo1 <-coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV_2 + Afectacion_epe + lateralidad + num_lesiones + tamano + edema +
+                  Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria, ties = "efron",
+                data = as.data.frame(Glioblastoma_surv))
+
+cox.zph(Modelo1)
+
 summary(Modelo1)
 
-Modelo2 <- coxph(Surv(OS_meses, exitus)~ edad_categoria + Evento_TVP_TE_sang_trom + AP_CV, 
-                 data = Glioblastoma)
-Modelo2
+ggsurvplot(survfit(Modelo1),
+           ggtheme = theme_minimal(), data = as.data.frame(Glioblastoma_surv))
+
+AIC(Modelo1)
+summary(Modelo1)$concordance
+
+Modelo1_strata <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV_2 + Afectacion_epe + strata(lateralidad) + num_lesiones + tamano + edema +
+                   Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria, ties = "efron",
+                 data = as.data.frame(Glioblastoma_surv))
+
+Modelo1_strata2 <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV_2 + Afectacion_epe + num_lesiones + tamano + edema +
+                          Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + strata(ik_categoria) + strata(num_lineas_categoria), ties = "efron",
+                        data = as.data.frame(Glioblastoma_surv))
+
+Modelo1_strata3 <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV_2 + Afectacion_epe + num_lesiones + tamano + edema +
+                           Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria + num_total_lineas, ties = "efron",
+                         data = as.data.frame(Glioblastoma_surv))
+
+cox.zph(cox.zph(Modelo1_strata, transform = "identity"), transform = "identity")
+
+cox.zph(Modelo1_strata3)
+
+summary(Modelo1_strata2)
+#attr(Modelo1$terms, "dataClasses")[-1]
+
+AIC(Modelo1_strata)
+summary(Modelo1_strata)$concordance
+
+AIC(Modelo1_strata2)
+summary(Modelo1_strata2)$concordance
+
+cox.zph(Modelo1_strata2)
+ggforest(Modelo1_strata, data = as.data.frame(Glioblastoma_surv) %>%  mutate("strata(lateralidad)" = "lateralidad"), fontsize = 1.3)
+
+ggforest(Modelo1_strata2, data = as.data.frame(Glioblastoma_surv) %>%  mutate("strata(ik_categoria)" = "ik_categoria", "strata(num_lineas_categoria)" = "num_lineas_categoria"))
+
+ggforest(Modelo1_strata3, data = as.data.frame(Glioblastoma_surv) %>%  mutate("strata(lateralidad)" = "lateralidad"))
+
+ggsurvplot(survfit(Modelo1_strata),
+           ggtheme = theme_minimal(), data = as.data.frame(Glioblastoma_surv))
+
+
+
+##Modelo 2 --------
+
+Modelo2 <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV + num_lesiones + lateralidad + 
+                          Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ki_67_por + ik_categoria, 
+                        ties = "efron", data = as.data.frame(Glioblastoma_surv))
+
+cox.zph(Modelo2, transform = "identity")
+
 summary(Modelo2)
 
+AIC(Modelo2)
+summary(Modelo2)$concordance
+
+ggforest(Modelo2, data = as.data.frame(Glioblastoma_surv)) 
 
 
-Modelo3 <- coxph(Surv(OS_meses, exitus)~ edad_categoria + Evento_TVP_TE_sang_trom + AP_SNC+ RM_postcir_resto, 
-                 data = Glioblastoma)
-Modelo3
+Modelo2_strata <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV + num_lesiones + strata(lateralidad) + 
+                   Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ki_67_por + strata(ik_categoria), 
+                 ties = "efron", data = as.data.frame(Glioblastoma_surv))
+
+cox.zph(Modelo2_strata, transform = "identity")
+
+
+summary(Modelo2_strata)
+
+AIC(Modelo2_strata)
+summary(Modelo2_strata)$concordance
+
+ggforest(Modelo2_strata, data = as.data.frame(Glioblastoma_surv) %>%  mutate("strata(lateralidad)" = "lateralidad", 
+                                                                       "strata(ik_categoria)" = "ik_categoria"))
+
+
+##Modelo 3------
+
+Modelo3 <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV + lateralidad + num_lesiones + 
+                   Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria, 
+                 ties = "efron", data = as.data.frame(Glioblastoma_surv))
+
+cox.zph(Modelo3, transform = "identity")
+
 summary(Modelo3)
 
+AIC(Modelo3)
+summary(Modelo3)$concordance
 
-Modelo4 <- coxph(Surv(OS_meses, exitus)~ edad_categoria + Evento_TVP_TE_sang_trom + AP_SNC+ Tipo_reseccion_IQ, 
-                 data = Glioblastoma)
-Modelo4
+ggforest(Modelo3, data = as.data.frame(Glioblastoma_surv)) 
+
+
+Modelo3_strata <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV + strata(lateralidad) + num_lesiones + 
+                   Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + strata(ik_categoria), 
+                 ties = "efron", data = as.data.frame(Glioblastoma_surv))
+
+cox.zph(Modelo3_strata, transform = "identity")
+
+summary(Modelo3_strata)
+
+AIC(Modelo3_strata)
+summary(Modelo3_strata)$concordance
+
+ggforest(Modelo3_strata, data = as.data.frame(Glioblastoma_surv) %>%  mutate("strata(lateralidad)" = "lateralidad", 
+                                                                     "strata(ik_categoria)" = "ik_categoria"))
+
+
+coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ edad_categoria + Afectacion_meningea, data = Glioblastoma_PFS) %>% 
+  tbl_regression(exp = TRUE)
+
+Glioblastoma_PFS %>% 
+  count(Progresion_a1Lcon_TMZ, Afectacion_meningea)
+
+Glioblastoma_surv %>% 
+  count(exitus, Afectacion_meningea)
+
+Glioblastoma_PFS %>% 
+  count(Progresion_a1Lcon_TMZ, lateralidad)
+
+coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ Afectacion_meningea, data = Glioblastoma_PFS) %>% 
+  tbl_regression(exp = TRUE)
+
+Modelo4<- coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ edad_categoria + AP_CV_2 + num_lesiones + 
+                          Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria + num_total_lineas, 
+                        ties = "efron", data = as.data.frame(Glioblastoma_PFS))
+
+ggforest(Modelo4, data = as.data.frame(Glioblastoma_PFS), fontsize = 2)
+
+cox.zph(Modelo4)
+
 summary(Modelo4)
 
+AIC(Modelo4)
+summary(Modelo4)$concordance
 
+Modelo5<- coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ edad_categoria + AP_SNC_2 + num_lesiones + 
+                  Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria + num_total_lineas, 
+                ties = "efron", data = as.data.frame(Glioblastoma_PFS))
 
+cox.zph(Modelo5)
 
-
-Modelo5 <- coxph(Surv(OS_meses, exitus)~ edad_categoria + Evento_TVP_TE_sang_trom + AP_SNC+ cat_ki_67, 
-                 data = Glioblastoma)
-Modelo5
 summary(Modelo5)
 
+AIC(Modelo5)
+summary(Modelo5)$concordance
 
+Modelo6<- coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ edad_categoria + lateralidad + num_lesiones + 
+                  Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria, 
+                ties = "efron", data = as.data.frame(Glioblastoma_PFS))
 
-Modelo6 <- coxph(Surv(OS_meses, exitus)~ edad_categoria + Evento_TVP_TE_sang_trom + AP_SNC+ anticomiciales, 
-                 data = Glioblastoma)
-Modelo6
+cox.zph(Modelo6)
+
 summary(Modelo6)
 
+AIC(Modelo6)
+summary(Modelo6)$concordance
 
-Modelo7 <- coxph(Surv(OS_meses, exitus)~ edad_categoria + Evento_TVP_TE_sang_trom + AP_SNC+ Crisis_epilep_debut, 
-                 data = Glioblastoma)
-Modelo7
+Modelo7<- coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ edad_categoria + AP_SNC_2 + lateralidad + num_lesiones + 
+                  Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria, 
+                ties = "efron", data = as.data.frame(Glioblastoma_PFS))
+
+cox.zph(Modelo7)
+
 summary(Modelo7)
 
+AIC(Modelo7)
+summary(Modelo7)$concordance
 
-#Filtrando pacientes mayores de 18 años 
+ggforest(Modelo6, data = as.data.frame(Glioblastoma_PFS))
 
-Glioblastoma2 <- Glioblastoma  %>%
-  filter(edad_dx > 18)
-
-Supervivencia_edad2 <- survfit(Surv(OS_meses, exitus)~edad_categoria,
-                              data=Glioblastoma2)
-Supervivencia_edad2
-
-summarystat(Glioblastoma2$edad_dx)
-
-ggsurvplot(Supervivencia_edad2, font.x = c(20, "bold"), font.y = c(20, "bold"),
-           ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "Median OS = 35.2 mo (<70) and 20.3 mo (>=70)", surv.median.line = "hv",
-           font.tickslab = c(20), legend = "none", risk.table = TRUE, 
-           break.time.by = 25, xlim = c(0,550),
-           pval=TRUE, pval.method = TRUE,
-           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
-
-str(Glioblastoma)
-
-#Supervivencia IK ----- 
-##Categorizar ik al diagnóstico -----
-
-
-
-Supervivencia_ik <- survfit(Surv(OS_meses, exitus)~ik_categoria,
-                            data=Glioblastoma)
-Supervivencia_ik
-
-ggsurvplot(Supervivencia_ik, font.x = c(20, "bold"), font.y = c(20, "bold"),
-           ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "Median OS = 37.3 mo (ik 80-100) and 15.5 mo (ik <80)", surv.median.line = "hv",
-           font.tickslab = c(20), legend = "none", risk.table = TRUE, 
-           break.time.by = 25, xlim = c(0,550),
-           pval=TRUE, pval.method = TRUE,
-           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
-
-#Supervivencia sexo ----
-
-Supervivencia_sexo <- survfit(Surv(OS_meses, exitus)~sexo,
-                            data=Glioblastoma)
-Supervivencia_sexo
-
-ggsurvplot(Supervivencia_sexo, font.x = c(20, "bold"), font.y = c(20, "bold"),
-           ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "Median OS = 32.5 mo (man) and 31.8 mo (woman)", surv.median.line = "hv",
-           font.tickslab = c(20), legend = "none", risk.table = TRUE, 
-           break.time.by = 25, xlim = c(0,550),
-           pval=TRUE, pval.method = TRUE,
-           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
-
-sexo <- Glioblastoma %>%
-  count(edad_categoria, sexo) %>%
-  group_by(edad_categoria) %>%
-  mutate(percent= n/sum(n)*100)
-sexo
-
-
-#Codificar tipo de resección de cirugía y resonancia: 
-#códigos Tipo_reseccion_IQ: 1.total; 2.subtotal; 3.parcial; 4.biopsiado
-#código RM_postcir_resto: 1.total; 2.subtotal; 3.parcial; 4.biopsiado;5.duda; 99.no datos
-
-
-Tipo_reseccionIQ <- Glioblastoma %>%
-  count(Tipo_reseccion_IQ)
-Tipo_reseccionIQ
-
-
-RM_postcir_resto <- Glioblastoma %>%
-  count(RM_postcir_resto)
-RM_postcir_resto
-
-#NOTA: hay una categoría que no está presente que es "0", se remplaza por NA porque no lo especificamos
-
-Glioblastoma$Tipo_reseccion_IQ <- recode(Glioblastoma$Tipo_reseccion_IQ,
-                            "1" = "total", "2" = "subtotal", 
-                            "3" = "parcial", "4" = "biopsiado")
-
-Glioblastoma$RM_postcir_resto <- recode(Glioblastoma$RM_postcir_resto,
-                                         "1" = "total", "2" = "subtotal", 
-                                         "3" = "parcial", "4" = "biopsiado",
-                                         "5" = "duda", "99" = "no datos")
-
-
-
-#Tipo reseccion -----
-
-##Evaluar diferencias -----
-
-###Resección cirugía ----
-
-library(rcompanion)
-
-####Con biopsiado
-Tabla_tiporeseccion_IQ <- Glioblastoma %>% 
-  filter(edad_dx > 0) %>%
-  drop_na(edad_dx) %>%
-  drop_na(Tipo_reseccion_IQ) %>%
-  count(no_paciente, edad_categoria, Tipo_reseccion_IQ) %>%
-  mutate(Tipo_reseccion_IQ = factor(Tipo_reseccion_IQ, levels = c("total",
-                                                                  "subtotal", 
-                                                                  "parcial", 
-                                                                  "biopsiado")))
-Tabla_tiporeseccion_IQ
-
-
-
-Tabla_reseccion1 <- table(Tabla_tiporeseccion_IQ$Tipo_reseccion_IQ,
-                          Tabla_tiporeseccion_IQ$edad_categoria, dnn = c("Tipo_reseccion", "Edad_categoria"))
-Tabla_reseccion1
-
-fisher.test(x= Tabla_reseccion1, alternative = "two.sided", simulate.p.value = TRUE)
-
-chisq.test(Tabla_reseccion1)
-
-cramerV(Tabla_reseccion1)
-
-
-####Sin biopsiado
-
-Tabla_tiporeseccion_IQ1 <- Glioblastoma %>% 
-  filter(edad_dx > 0 & Tipo_reseccion_IQ != "biopsiado") %>%
-  drop_na(edad_dx) %>%
-  drop_na(Tipo_reseccion_IQ) %>%
-  count(no_paciente, edad_categoria, Tipo_reseccion_IQ) %>%
-  mutate(Tipo_reseccion_IQ = factor(Tipo_reseccion_IQ, levels = c("total",
-                                                                  "subtotal", 
-                                                                  "parcial")))
-Tabla_tiporeseccion_IQ1
-
-
-
-Tabla_reseccion3 <- table(Tabla_tiporeseccion_IQ1$Tipo_reseccion_IQ,
-                          Tabla_tiporeseccion_IQ1$edad_categoria, dnn = c("Tipo_reseccion", "Edad_categoria"))
-Tabla_reseccion3
-
-fisher.test(x= Tabla_reseccion3, alternative = "two.sided", simulate.p.value = TRUE)
-
-chisq.test(Tabla_reseccion3)
-
-cramerV(Tabla_reseccion3)
-
-
-
-###Resección RM
-
-####Con biopsiado
-
-Tabla_tiporeseccion_RM <- Glioblastoma %>% 
-  filter(edad_dx > 0) %>%
-  drop_na(edad_dx) %>%
-  drop_na(RM_postcir_resto) %>%
-  filter( RM_postcir_resto != "duda" & RM_postcir_resto != "no datos") %>%
-  count(no_paciente, edad_categoria, RM_postcir_resto) %>%
-  mutate(RM_postcir_resto = factor(RM_postcir_resto, levels = c("total",
-                                                                  "subtotal", 
-                                                                  "parcial", 
-                                                                  "biopsiado")))
-Tabla_tiporeseccion_RM
-
-RM_postcir_resto <- Tabla_tiporeseccion_RM %>%
-  count(RM_postcir_resto)
-RM_postcir_resto
-
-str(Glioblastoma)
-
-Tabla_reseccion2 <- table(Tabla_tiporeseccion_RM$RM_postcir_resto,
-                          Tabla_tiporeseccion_RM$edad_categoria, dnn = c("Tipo_reseccion", "Edad_categoria"))
-Tabla_reseccion2
-
-fisher.test(x= Tabla_reseccion2, alternative = "two.sided", simulate.p.value = TRUE)
-
-chisq.test(Tabla_reseccion2)
-
-cramerV(Tabla_reseccion2)
-
-
-####Sin biopsiado
-
-Tabla_tiporeseccion_RM1 <- Glioblastoma %>% 
-  filter(edad_dx > 0 & RM_postcir_resto != "biopsiado") %>%
-  drop_na(edad_dx) %>%
-  drop_na(RM_postcir_resto) %>%
-  filter( RM_postcir_resto != "duda" & RM_postcir_resto != "no datos") %>%
-  count(no_paciente, edad_categoria, RM_postcir_resto) %>%
-  mutate(RM_postcir_resto = factor(RM_postcir_resto, levels = c("total",
-                                                                "subtotal", 
-                                                                "parcial")))
-Tabla_tiporeseccion_RM1
-
-RM_postcir_resto1 <- Tabla_tiporeseccion_RM1 %>%
-  count(RM_postcir_resto)
-RM_postcir_resto1
-
-str(Glioblastoma)
-
-Tabla_reseccion4 <- table(Tabla_tiporeseccion_RM1$RM_postcir_resto,
-                          Tabla_tiporeseccion_RM1$edad_categoria, dnn = c("Tipo_reseccion", "Edad_categoria"))
-Tabla_reseccion4
-
-fisher.test(x= Tabla_reseccion4, alternative = "two.sided", simulate.p.value = TRUE)
-
-chisq.test(Tabla_reseccion4)
-
-cramerV(Tabla_reseccion4)
-
-
-
-
-###ik y edad -----
-
-Tabla_ik_edad_dx <- Glioblastoma %>%
-  filter(edad_dx > 0) %>%
-  drop_na(dx_ik)%>%
-  count(no_paciente, edad_categoria, ik_categoria) %>%
-  mutate(ik_categoria = factor(ik_categoria, levels = c("80-100", "<80")))
-
-Tabla_ik <- table(Tabla_ik_edad_dx$ik_categoria,
-                  Tabla_ik_edad_dx$edad_categoria, dnn = c("ik_categoria", "Edad_categoria"))
-Tabla_ik
-
-fisher.test(x= Tabla_ik, alternative = "two.sided", simulate.p.value = TRUE)
-
-chisq.test(Tabla_ik)
-
-cramerV(Tabla_ik)
-
-###Edad y AP_SNC
-
-Tabla_edad_AP_SNC <- Glioblastoma %>%
-  filter(edad_dx > 0) %>%
-  drop_na(AP_SNC)%>%
-  count(no_paciente, edad_categoria, AP_SNC) 
-Tabla_edad_AP_SNC
-
-Tabla_edad_AP  <- table(Tabla_edad_AP_SNC$AP_SNC,
-                        Tabla_edad_AP_SNC$edad_categoria, dnn = c("AP_SNC", "Edad_categoria"))
-Tabla_edad_AP 
-
-
-fisher.test(x= Tabla_edad_AP , alternative = "two.sided", simulate.p.value = TRUE)
-
-
-cramerV(Tabla_edad_AP)
-
-#Grafico ik -----
-
-Glioblastoma %>% 
-  filter(edad_dx > 0) %>%
-  drop_na(edad_dx) %>%
-  drop_na(dx_ik) %>%
-  count(edad_categoria, ik_categoria) %>%
-  group_by(edad_categoria) %>%
-  mutate(percent = n/sum(n)*100) %>%
-  mutate_if(is.numeric, round, 1) %>%
-  ggplot(aes(x= edad_categoria, y = percent, fill = ik_categoria))+
-  geom_bar(stat = "identity", position = position_stack(), width = 0.6, color = "black")+
-  geom_text(aes(label=n),
-            position=position_stack(),size=4, col="black",
-            vjust=1,hjust=0.5)+
-  scale_fill_manual(values = c("#A3BE8CFF", "#EBCB8BFF"))+
-  annotate("text", x = 3, y= 78, label = "two-sided Fisher´s test:", size = 4)+
-  annotate("text", x = 3, y= 74, label = "p = 0.13", size = 4)+
-  annotate("text", x = 3, y= 70, label = "X-squared  = 0.17", size = 4)+
-  coord_cartesian(xlim = c(1,2), clip = "off")+
-  xlab("Categoría edad") + ylab("Porcentaje de pacientes") + labs(fill="ik diagnóstico")+
-  theme(panel.background=element_rect(fill="white"),
-        axis.line=element_line(color="black"),
-        axis.text.y = element_text(size = 17), axis.text.x = element_text(size = 17, vjust = 0.5),
-        axis.title = element_text(size = 20, face = "bold"), 
-        legend.text = element_text(size = 16), legend.title = element_text(size = 16, face = "bold"),
-        legend.position = "right")
-
-
-
-
-#Graficos reseccion ----
-
-library(paletteer)
-
-
-Glioblastoma %>% 
-  filter(edad_dx > 0) %>%
-  drop_na(edad_dx) %>%
-  drop_na(Tipo_reseccion_IQ) %>%
-  drop_na(RM_postcir_resto) %>%
-  mutate(RM_postcir_resto = factor(RM_postcir_resto, levels = c("total", "subtotal", 
-                                                                "parcial", "biopsiado",
-                                                                "duda", "no datos")),
-         Tipo_reseccion_IQ = factor(Tipo_reseccion_IQ, levels = c("total", "subtotal", "parcial",
-                                                                  "biopsiado"))) %>%
-  ggplot(aes(x = RM_postcir_resto, y = Tipo_reseccion_IQ, fill = Tipo_reseccion_IQ))+
-  geom_jitter(size= 3, shape = 21, dodge = 0.8)+
-  scale_fill_manual(values = c("#A3BE8CFF", "#EBCB8BFF", "#D08770FF", "#BF616AFF"))+
-  xlab("Tipo resección (RM)") + ylab("") + labs(fill="Tipo resección (cirugía)")+
-  theme(panel.background=element_blank(),
-        axis.line=element_line(color="black"),
-        axis.text.x = element_text(size = 16), axis.text.y = element_blank(), 
-        axis.title = element_text(size = 18, face = "bold"), axis.title.x = element_text(vjust = -0.7),  
-        legend.text = element_text(size = 16),
-        axis.ticks.y = element_blank(),
-        legend.title = element_text(size = 18, face = "bold"), 
-        plot.caption = element_text(vjust = 3, size = 10, face = "bold"), aspect.ratio = 1.5, legend.position = "bottom")
-
-
-#B48EADFF
-
-Glioblastoma %>% 
-  filter(edad_dx > 0) %>%
-  drop_na(edad_dx) %>%
-  drop_na(Tipo_reseccion_IQ) %>%
-  drop_na(RM_postcir_resto) %>%
-  mutate(RM_postcir_resto = factor(RM_postcir_resto, levels = c("total", "subtotal", 
-                                                                "parcial", "biopsiado",
-                                                                "duda", "no datos"))) %>%
-  ggplot(aes(x = Tipo_reseccion_IQ, y = RM_postcir_resto, fill = RM_postcir_resto))+
-  geom_jitter(size= 3, shape = 21, dodge = 1)+
-  scale_fill_manual(values = c("#A3BE8CFF", "#EBCB8BFF", "#D08770FF", "#BF616AFF", "#B48EADFF"))+
-  xlab("Tipo resección (cirugía)") + ylab("") + labs(fill="Tipo resección (RM)")+
-  facet_grid(~edad_categoria)+
-  theme(panel.background=element_blank(),
-        axis.line=element_line(color="black"),
-        axis.text.x = element_text(size = 16), axis.text.y = element_blank(), 
-        axis.title = element_text(size = 18, face = "bold"), axis.title.x = element_text(vjust = -0.7),  
-        strip.text = element_text(size = 18, face = "bold"),
-        legend.text = element_text(size = 16),
-        axis.ticks.y = element_blank(),
-        legend.title = element_text(size = 18, face = "bold"), 
-        plot.caption = element_text(vjust = 3, size = 10, face = "bold"), aspect.ratio = 1.5, legend.position = "none")
-
-
-Glioblastoma %>% 
-  filter(edad_dx > 0) %>%
-  drop_na(edad_dx) %>%
-  drop_na(Tipo_reseccion_IQ) %>%
-  drop_na(RM_postcir_resto) %>%
-  mutate(RM_postcir_resto = factor(RM_postcir_resto, levels = c("total", "subtotal", 
-                                                                "parcial", "biopsiado",
-                                                                "duda", "no datos")),
-         Tipo_reseccion_IQ = factor(Tipo_reseccion_IQ, levels = c("total", "subtotal", "parcial",
-                                                                  "biopsiado"))) %>%
-  ggplot(aes(x = RM_postcir_resto, y = Tipo_reseccion_IQ, fill = Tipo_reseccion_IQ))+
-  geom_jitter(size= 3, shape = 21, dodge = 0.8)+
-  scale_fill_manual(values = c("#A3BE8CFF", "#EBCB8BFF", "#D08770FF", "#BF616AFF"))+
-  xlab("Tipo resección (RM)") + ylab("") + labs(fill="Tipo resección (cirugía)")+
-  facet_grid(~edad_categoria)+
-  theme(panel.background=element_blank(),
-        axis.line=element_line(color="black"),
-        axis.text.x = element_text(size = 16), axis.text.y = element_blank(), 
-        axis.title = element_text(size = 18, face = "bold"), axis.title.x = element_text(vjust = -0.7), 
-        strip.text = element_text(size = 18, face = "bold"),
-        legend.text = element_text(size = 16),
-        axis.ticks.y = element_blank(),
-        legend.title = element_text(size = 18, face = "bold"), 
-        plot.caption = element_text(vjust = 3, size = 10, face = "bold"), aspect.ratio = 1.5, legend.position = "none")
-
-
-
-
-Glioblastoma %>% 
-  filter(edad_dx > 0) %>%
-  drop_na(edad_dx) %>%
-  drop_na(Tipo_reseccion_IQ) %>%
-  count(edad_categoria, Tipo_reseccion_IQ) %>%
-  group_by(edad_categoria) %>%
-  mutate(percent = n/sum(n)*100, 
-         Tipo_reseccion_IQ = factor(Tipo_reseccion_IQ, levels = c("total",
-                                                                  "subtotal", 
-                                                                  "parcial", 
-                                                                  "biopsiado"))) %>%
-  mutate_if(is.numeric, round, 1) %>%
-  ggplot(aes(x= edad_categoria, y = percent, fill = Tipo_reseccion_IQ))+
-  geom_bar(stat = "identity", position = position_stack(), width = 0.6, color = "black")+
-  geom_text(aes(label=n),
-            position=position_stack(),size=4, col="black",
-            vjust=1,hjust=0.5)+
-  scale_fill_manual(values = c("#A3BE8CFF", "#EBCB8BFF", "#D08770FF", "#BF616AFF"))+
-  annotate("text", x = 3, y= 78, label = "two-sided Fisher´s test:", size = 4)+
-  annotate("text", x = 3, y= 74, label = "p = 0.034", size = 4)+
-  annotate("text", x = 3, y= 70, label = "Cramer's V  = 0.22", size = 4)+
-  coord_cartesian(xlim = c(1,2), clip = "off")+
-  xlab("Categoría edad") + ylab("Porcentaje de pacientes") + labs(fill="Tipo de resección")+
-  theme(panel.background=element_rect(fill="white"),
-        axis.line=element_line(color="black"),
-        axis.text.y = element_text(size = 17), axis.text.x = element_text(size = 17, vjust = 0.5),
-        axis.title = element_text(size = 20, face = "bold"), 
-        legend.text = element_text(size = 16), legend.title = element_text(size = 16, face = "bold"),
-        legend.position = "right")
-
-
-Glioblastoma %>% 
-  filter(edad_dx > 0 & Tipo_reseccion_IQ != "biopsiado") %>%
-  drop_na(edad_dx) %>%
-  drop_na(Tipo_reseccion_IQ) %>%
-  count(edad_categoria, Tipo_reseccion_IQ) %>%
-  group_by(edad_categoria) %>%
-  mutate(percent = n/sum(n)*100, 
-         Tipo_reseccion_IQ = factor(Tipo_reseccion_IQ, levels = c("total",
-                                                                  "subtotal", 
-                                                                  "parcial"))) %>%
-  mutate_if(is.numeric, round, 1) %>%
-  ggplot(aes(x= edad_categoria, y = percent, fill = Tipo_reseccion_IQ))+
-  geom_bar(stat = "identity", position = position_stack(), width = 0.6, color = "black")+
-  geom_text(aes(label=n),
-            position=position_stack(),size=4, col="black",
-            vjust=1,hjust=0.5)+
-  scale_fill_manual(values = c("#A3BE8CFF", "#EBCB8BFF", "#D08770FF", "#BF616AFF"))+
-  annotate("text", x = 3, y= 78, label = "two-sided Fisher´s test:", size = 4)+
-  annotate("text", x = 3, y= 74, label = "p = 0.60", size = 4)+
-  coord_cartesian(xlim = c(1,2), clip = "off")+
-  xlab("Categoría edad") + ylab("Porcentaje de pacientes") + labs(fill="Tipo de resección")+
-  theme(panel.background=element_rect(fill="white"),
-        axis.line=element_line(color="black"),
-        axis.text.y = element_text(size = 17), axis.text.x = element_text(size = 17, vjust = 0.5),
-        axis.title = element_text(size = 20, face = "bold"), 
-        legend.text = element_text(size = 16), legend.title = element_text(size = 16, face = "bold"),
-        legend.position = "right")
-
-
-
-Glioblastoma %>% 
-  filter(edad_dx > 0) %>%
-  drop_na(edad_dx) %>%
-  drop_na(RM_postcir_resto) %>%
-  filter( RM_postcir_resto != "duda" & RM_postcir_resto != "no datos") %>%
-  count(edad_categoria, RM_postcir_resto) %>%
-  group_by(edad_categoria) %>%
-  mutate(percent = n/sum(n)*100, 
-         RM_postcir_resto = factor(RM_postcir_resto, levels = c("total",
-                                                                  "subtotal", 
-                                                                  "parcial", 
-                                                                  "biopsiado"))) %>%
-  mutate_if(is.numeric, round, 1) %>%
-  ggplot(aes(x= edad_categoria, y = percent, fill = RM_postcir_resto))+
-  geom_bar(stat = "identity", position = position_stack(), width = 0.6, color = "black")+
-  geom_text(aes(label=n),
-            position=position_stack(),size=4, col="black",
-            vjust=1,hjust=0.5)+
-  scale_fill_manual(values = c("#A3BE8CFF", "#EBCB8BFF", "#D08770FF", "#BF616AFF"))+
-  annotate("text", x = 3, y= 78, label = "two-sided Fisher´s test:", size = 4)+
-  annotate("text", x = 3, y= 74, label = "p = 0.02", size = 4)+
-  annotate("text", x = 3, y= 70, label = "Cramer's V  = 0.23", size = 4)+
-  coord_cartesian(xlim = c(1,2), clip = "off")+
-  xlab("Categoría edad") + ylab("Porcentaje de pacientes") + labs(fill="Tipo de resección (RM)")+
-  theme(panel.background=element_rect(fill="white"),
-        axis.line=element_line(color="black"),
-        axis.text.y = element_text(size = 17), axis.text.x = element_text(size = 17, vjust = 0.5),
-        axis.title = element_text(size = 20, face = "bold"), 
-        legend.text = element_text(size = 16), legend.title = element_text(size = 16, face = "bold"),
-        legend.position = "right")
-
-
-
-Glioblastoma %>% 
-  filter(edad_dx > 0 & RM_postcir_resto != "biopsiado") %>%
-  drop_na(edad_dx) %>%
-  drop_na(RM_postcir_resto) %>%
-  filter( RM_postcir_resto != "duda" & RM_postcir_resto != "no datos") %>%
-  count(edad_categoria, RM_postcir_resto) %>%
-  group_by(edad_categoria) %>%
-  mutate(percent = n/sum(n)*100, 
-         RM_postcir_resto = factor(RM_postcir_resto, levels = c("total",
-                                                                "subtotal", 
-                                                                "parcial"))) %>%
-  mutate_if(is.numeric, round, 1) %>%
-  ggplot(aes(x= edad_categoria, y = percent, fill = RM_postcir_resto))+
-  geom_bar(stat = "identity", position = position_stack(), width = 0.6, color = "black")+
-  geom_text(aes(label=n),
-            position=position_stack(),size=4, col="black",
-            vjust=1,hjust=0.5)+
-  scale_fill_manual(values = c("#A3BE8CFF", "#EBCB8BFF", "#D08770FF", "#BF616AFF"))+
-  annotate("text", x = 3, y= 78, label = "two-sided Fisher´s test:", size = 4)+
-  annotate("text", x = 3, y= 74, label = "p = 0.85", size = 4)+
-  coord_cartesian(xlim = c(1,2), clip = "off")+
-  xlab("Categoría edad") + ylab("Porcentaje de pacientes") + labs(fill="Tipo de resección (RM)")+
-  theme(panel.background=element_rect(fill="white"),
-        axis.line=element_line(color="black"),
-        axis.text.y = element_text(size = 17), axis.text.x = element_text(size = 17, vjust = 0.5),
-        axis.title = element_text(size = 20, face = "bold"), 
-        legend.text = element_text(size = 16), legend.title = element_text(size = 16, face = "bold"),
-        legend.position = "right")
-
-
-
-  
