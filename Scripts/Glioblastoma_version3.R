@@ -18,19 +18,8 @@ library(ggplot2)
 library(here)
 library(ggpubr)
 
-
-summarystat<- function(x) {
-  z1 <- mean(x, na.rm = TRUE)
-  z2<- median(x, na.rm = TRUE)
-  z3<- sd(x,na.rm = TRUE)
-  z4 <- min(x, na.rm = TRUE)
-  z5 <- max(x, na.rm = TRUE)
-  
-  return(c(mean=z1,median=z2,standard_dev=z3, min=z4, max=z5))
-}
-
-Glioblastoma <- read_xlsx("M:\\Glioblastoma\\Glioblastoma\\BdD 27.3.25 BUENA_analisis.xlsx", sheet = "BBDD_analisis",
-                          col_names = TRUE)
+Glioblastoma <- read_xlsx(
+  here("Docs", "BdD 27.3.25 BUENA_analisis.xlsx"), sheet = "BBDD_analisis", col_names = TRUE)
 
 #He quitado aquellos pacientes que no tienen sexo ni edad
 Glioblastoma <- Glioblastoma %>%
@@ -435,7 +424,7 @@ ILP_queries <- Glioblastoma %>%
            Tto_esquema == "fallecido antes")
   
 
-setwd("M:/Glioblastoma/Glioblastoma/Analisis")
+setwd("M:/Glioblastoma/Glioblastoma/Datasets")
 writexl::write_xlsx(
   list("Glioblastoma_DB" = Glioblastoma_DB,  
        "OS_queries" = OS_queries,

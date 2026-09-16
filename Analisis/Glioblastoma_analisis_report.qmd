@@ -22,43 +22,35 @@ execute:
 #| label: load-packages
 #| include: false
 
-library(readxl)
-library(tidyverse)
-library(usethis)
-library(devtools)
-library(survival)
-library(lubridate)
-library(ggsurvfit)
-library(gtsummary)
-library(tidycmprsk)
-library(survminer)
-library(ggplot2)
-library(broom)
-library(broom.helpers)
-
-Glioblastoma <- read_xlsx("M:\\Glioblastoma\\Glioblastoma\\Analisis\\Glioblastoma_report.xlsx", col_names = TRUE)
+source(here::here("Glioblastoma_dependencies.R"))
 ```
+
+```{r}
+#| label: load-datasets
+#| include: false
+
+Glioblastoma_DB <- read_xlsx(
+  here("Datasets", "Glioblastoma_report.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
+```
+
 
 # Summary tables
 
 ## General
 
-Tabla con las características generales incluyedo a todos los pacientes que tienen edad y sexo. 
-
 ```{r}
-#| label: tbl-General
-#| tbl-cap: General characteristics
+theme_gtsummary_compact(font_size = 14)
 
-Tabla_resumen_1 <- Glioblastoma %>% 
-  select(edad_dx, Tto_esquema, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
-         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
-         num_lesiones, tamano, lobulo_group, Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2,  Resto_tumoral_RM_postquirurgica, Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
-         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, DX_dosis_MIN, DX_dosis_cortis_MAX, PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR) %>% 
-  tbl_summary(type = list(where(is.numeric) ~ "continuous",
-                          all_dichotomous() ~ "categorical"),
-              statistic = list(all_continuous() ~ "{mean} ({sd})")) 
-Tabla_resumen_1
+list("tbl_summary-str:default_con_type" = "continuous2",
+     "tbl_summary-arg:statistic" = list(all_continuous() ~ c("{mean} ({sd})", "{median} ({p25} - {p75})", "{min} - {max}"),
+                                        all_categorical() ~ "{n} ({p}%)"),
+     "add_stat_label-arg:location" = "row",
+     "tbl_summary-arg:digits" = all_continuous2() ~ function(x) style_number(x, 1)) |>
+  set_gtsummary_theme()
+
 ```
+
+
 
 ## According age
 
@@ -68,43 +60,19 @@ Tabla con las características generales, haciendo la comparación de acuerdo a 
 #| label: tbl-General-edad
 #| tbl-cap: General characteristics according with age
 
-Tabla_resumen_2 <- Glioblastoma %>% 
-  select(edad_categoria, edad_dx, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+Tabla_resumen_1 <- Glioblastoma_DB %>% 
+  select(edad_categoria, edad_dx, Tto_esquema, OS_mo, OS_days, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
          lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
          num_lesiones, tamano, lobulo_group,
          Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2, Resto_tumoral_RM_postquirurgica,  
          Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
          ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, DX_dosis_MIN, DX_dosis_cortis_MAX, 
-         PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR) %>% 
-  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
-                                               all_dichotomous() ~ "categorical"),
-              statistic = list(all_continuous() ~ "{mean} ({sd})")) %>% 
+         PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR, ILP_TMZ_1L_mo, ILP_TMZ_1L_days) %>% 
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous2",
+                                               all_dichotomous() ~ "categorical")) %>% 
   add_p(all_continuous() ~ "t.test")
-Tabla_resumen_2
+Tabla_resumen_1
 
-```
-
-## According sex
-
-Tabla con las características generales, haciendo la comparación de acuerdo al sexo. 
-
-```{r}
-#| label: tbl-General-sexo
-#| tbl-cap: General characteristics according with sex
-
-Tabla_resumen_3 <- Glioblastoma %>% 
-  select(edad_categoria, edad_dx, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
-         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
-         num_lesiones, tamano, lobulo_group, 
-         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica,  
-         Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
-         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, 
-         DX_dosis_MIN, DX_dosis_cortis_MAX, PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR) %>% 
-  tbl_summary(by = sexo, type = list(where(is.numeric) ~ "continuous",
-                                     all_dichotomous() ~ "categorical"),
-              statistic = list(all_continuous() ~ "{mean} ({sd})")) %>% 
-  add_p(all_continuous() ~ "t.test")
-Tabla_resumen_3
 ```
 
 ## Age and sex
@@ -113,420 +81,585 @@ Tabla_resumen_3
 #| label: tbl-General-sexo-mujer
 #| tbl-cap: General characteristics according with age in women
 
-Tabla_resumen_4 <- Glioblastoma %>% 
+Tabla_resumen_2 <- Glioblastoma_DB %>% 
   filter(sexo == "mujer") %>% 
-  select(edad_categoria, edad_dx, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+  select(edad_categoria, edad_dx, Tto_esquema,OS_mo, OS_days, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
          lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
-         num_lesiones, tamano, lobulo_group, 
-         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica,  
+         num_lesiones, tamano, lobulo_group,
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2, Resto_tumoral_RM_postquirurgica,  
          Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
-         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, 
-         DX_dosis_MIN, DX_dosis_cortis_MAX, PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR) %>% 
-  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
-                                               all_dichotomous() ~ "categorical"),
-              statistic = list(all_continuous() ~ "{mean} ({sd})")) %>% 
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, DX_dosis_MIN, DX_dosis_cortis_MAX, 
+         PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR, ILP_TMZ_1L_mo, ILP_TMZ_1L_days) %>% 
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous2",
+                                               all_dichotomous() ~ "categorical")) %>% 
   add_p(all_continuous() ~ "t.test")
-Tabla_resumen_4
+Tabla_resumen_2
 ```
 
 ```{r}
 #| label: tbl-General-sexo-hombre
 #| tbl-cap: General characteristics according with age in men
 
-Tabla_resumen_5 <- Glioblastoma %>% 
+Tabla_resumen_3 <- Glioblastoma_DB %>% 
   filter(sexo == "hombre") %>% 
-  select(edad_categoria, edad_dx, OS_days, OS_mo, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+  select(edad_categoria, edad_dx, Tto_esquema, OS_mo, OS_days, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
          lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
-         num_lesiones, tamano, lobulo_group, 
-         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Resto_tumoral_RM_postquirurgica,  
+         num_lesiones, tamano, lobulo_group,
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2, Resto_tumoral_RM_postquirurgica,  
          Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
-         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, 
-         DX_dosis_MIN, DX_dosis_cortis_MAX, PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR) %>% 
-  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
-                                               all_dichotomous() ~ "categorical"),
-              statistic = list(all_continuous() ~ "{mean} ({sd})")) %>% 
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, DX_dosis_MIN, DX_dosis_cortis_MAX, 
+         PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR, ILP_TMZ_1L_mo, ILP_TMZ_1L_days) %>% 
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous2",
+                                               all_dichotomous() ~ "categorical")) %>% 
   add_p(all_continuous() ~ "t.test")
-Tabla_resumen_5
+Tabla_resumen_3
 ```
+
+## According sex: Old
+
+```{r}
+#| label: tbl-General-porSexo-mayores
+#| tbl-cap: General characteristics according with sex in elderly patients
+
+Tabla_resumen_sexo <- Glioblastoma_DB %>% 
+  filter(edad_categoria == ">70") %>% 
+  select(sexo, edad_dx, Tto_esquema, OS_mo, OS_days, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+         lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
+         num_lesiones, tamano, lobulo_group,
+         Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2, Resto_tumoral_RM_postquirurgica,  
+         Metilacion_MGMT_Resumen, Mut_IDH_Resumen, Mut_p53, Mut_ATRX, Mut_TERT, ik_categoria,
+         ik_categoria_fin1L, ki67_categoria, Reintervenidos, num_total_lineas, num_lineas_categoria, DX_dosis_MIN, DX_dosis_cortis_MAX, 
+         PREtto_cortic_visita1Onco, anticomiciales, Datos_pseudo_PGR, ILP_TMZ_1L_mo, ILP_TMZ_1L_days) %>% 
+  tbl_summary(by = sexo, type = list(where(is.numeric) ~ "continuous2",
+                                               all_dichotomous() ~ "categorical")) %>% 
+  add_p(all_continuous() ~ "t.test")
+Tabla_resumen_sexo
+```
+
+
 
 ## Sintomas debut
 
-En las siguientes tablas están los porcentajes de los síntomas al debut y del lóbulo afecto, incluyendo a todos los pacientes y de acuerdo a la edad. 
-
-```{r}
-#| label: tbl-sintomas-debut
-#| tbl-cap: Symptoms at onset 
-
-Tabla_resumen_6 <- Glioblastoma %>%
-  select(edad_categoria, Sint_debut) %>% 
-  tbl_summary(type = list(where(is.numeric) ~ "continuous",
-                                               all_dichotomous() ~ "categorical"))
-Tabla_resumen_6
-```
+En las siguientes tablas están los porcentajes de los síntomas al debut y del lóbulo afecto de acuerdo a la edad. 
 
 ```{r}
 #| label: tbl-sintomas-debut-age
 #| tbl-cap: Symptoms at onset according with age
 
-Tabla_resumen_7 <- Glioblastoma %>%
+Tabla_resumen_4 <- Glioblastoma_DB %>%
   select(edad_categoria, Sint_debut) %>% 
-  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous2",
                                                all_dichotomous() ~ "categorical"))
-Tabla_resumen_7
+Tabla_resumen_4
 ```
 
-```{r}
-#| label: tbl-sintomas-debut-sex
-#| tbl-cap: Symptoms at onset according with sex
-
-Tabla_resumen_8 <- Glioblastoma %>%
-  select(sexo, Sint_debut) %>% 
-  tbl_summary(by = sexo, type = list(where(is.numeric) ~ "continuous",
-                                               all_dichotomous() ~ "categorical"))
-Tabla_resumen_8
-```
 
 ```{r}
 #| label: tbl-sintomas-debut-age-women
 #| tbl-cap: Symptoms at onset according with age in women
 
-Tabla_resumen_9 <- Glioblastoma %>%
+Tabla_resumen_5 <- Glioblastoma_DB %>%
   select(sexo, edad_categoria, Sint_debut) %>% 
   filter(sexo == "mujer") %>% 
   select(-sexo) %>% 
-  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous2",
                                                all_dichotomous() ~ "categorical"))
-Tabla_resumen_9
+Tabla_resumen_5
 ```
 
 ```{r}
 #| label: tbl-sintomas-debut-age-men
 #| tbl-cap: Symptoms at onset according with age in men
 
-Tabla_resumen_10 <- Glioblastoma %>%
+Tabla_resumen_6 <- Glioblastoma_DB %>%
   select(sexo, edad_categoria, Sint_debut) %>% 
   filter(sexo == "hombre") %>% 
   select(-sexo) %>% 
-  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous",
+  tbl_summary(by = edad_categoria, type = list(where(is.numeric) ~ "continuous2",
                                                all_dichotomous() ~ "categorical"))
-Tabla_resumen_10
+Tabla_resumen_6
 ```
 
-## Pseudoprogresión
-
-Relación entre pacientes que tienen pseudoprogresión y progresan  tras primera línea con Temozolamida. Aquí no contamos los que han recibido solo radioterapia exclusiva, que son 3 pacientes. 
-
 ```{r}
-#| label: tbl-pseudoprogresion-progresion
-#| tbl-cap: Progresion after first line of treatment
+#| label: tbl-sintomas-debut-sexo
+#| tbl-cap: Symptoms at onset according with the sex in elderly
 
-Tabla_resumen_11 <- Glioblastoma %>%
-  select(Datos_pseudo_PGR, Progresion_a1Lcon_TMZ) %>% 
-  tbl_summary(by = Datos_pseudo_PGR, type = list(where(is.numeric) ~ "continuous",
-                                               all_dichotomous() ~ "categorical")) %>% 
-  add_p()
-Tabla_resumen_11
+Tabla_resumen_6_sexo <- Glioblastoma_DB %>%
+  filter(edad_categoria == ">70") %>% 
+  select(sexo, Sint_debut) %>% 
+  tbl_summary(by = sexo, type = list(where(is.numeric) ~ "continuous2",
+                                               all_dichotomous() ~ "categorical"))
+Tabla_resumen_6_sexo
 ```
 
 # Survival plots
 
 ## OS
 
-### All patients
+La supervivencia fue calculada tomando en cuenta la fecha de inicio del tratamiento de primera línea y la fecha de exitus o último seguimiento. 
 
 ```{r}
-#| label: fig-overall-survival
-#| fig-cap: Overall survival in all patients included in the study
-#| fig-width: 15
-#| fig-asp: 0.61
+Glioblastoma_surv <- Glioblastoma_DB %>% 
+  drop_na(exitus) %>% 
+  drop_na(OS_mo) %>% 
+  mutate(Tipo_reseccion_tumoral_IQ = 
+           factor(
+             Tipo_reseccion_tumoral_IQ, levels = c("biopsiado", "parcial", "subtotal", "total")
+             ),
+         Resto_tumoral_RM_postquirurgica = 
+           factor(
+             Resto_tumoral_RM_postquirurgica, levels = c("biopsiado", "parcial", "subtotal", "total")
+           )
+         )
 
-Glioblastoma_surv <- Glioblastoma %>%
-  drop_na(OS_mo)%>%
-  drop_na(exitus)
+Glioblastoma_surv_joven <- Glioblastoma_surv %>% 
+  filter(edad_categoria == "<=70")
 
-Supervivencia_global <- survfit(Surv(OS_mo, exitus)~1,
-                              data=Glioblastoma_surv)
-
-ggsurvplot(Supervivencia_global, font.x = c(20, "bold"), font.y = c(20, "bold"),
-           ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "N= 240; Median OS: 13 mo", surv.median.line = "hv",
-           legend = "none", break.time.by = 6, xlim = c(0,216),
-           surv.scale = "percent",
-           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
-
+Glioblastoma_surv_nojoven <- Glioblastoma_surv %>% 
+  filter(edad_categoria == ">70")
 ```
 
-### According with age
+
+**OS primera línea**
 
 ```{r}
 #| label: fig-overall-survival-age
 #| fig-cap: Overall survival according with age
-#| fig-width: 15
-#| fig-asp: 0.61
+#| fig-width: 17
+#| fig-height: 11
 
 Supervivencia_edad <- survfit(Surv(OS_mo, exitus)~edad_categoria,
-                         data=Glioblastoma_surv)
+                         data = Glioblastoma_surv)
 
 ggsurvplot(Supervivencia_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "N= 240; Median OS: <70y 14 mo vs >=70y 8 mo", surv.median.line = "hv",
+           caption = "N= 206; Median OS: <=70y 14 mo vs >70y 10 mo", surv.median.line = "hv",
            legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
            surv.scale = "percent",
            pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
 
 ```
 
-### According with sex
-
-#### Overall
+**OS de acuerdo al tipo de resección valorada en cirugía**
 
 ```{r}
-#| label: fig-overall-survival-sex
-#| fig-cap: Overall survival according with sex
-#| fig-width: 15
-#| fig-asp: 0.61
+#| label: fig-overall-survival-tiporeseccion
+#| fig-cap: Overall survival according with surgery type of resection
+#| fig-width: 17
+#| fig-height: 11
 
-Supervivencia_sexo <- survfit(Surv(OS_mo, exitus)~sexo,
-                         data=Glioblastoma_surv)
-
-ggsurvplot(Supervivencia_sexo, font.x = c(16, "bold"), font.y = c(16, "bold"),
-           ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "Median OS = 13 mo (man) and 12 mo (woman)", surv.median.line = "hv",
-           font.tickslab = c(12), legend = "none", risk.table = TRUE, 
-           break.time.by = 6, xlim = c(0,216),
-           pval=TRUE, pval.method = TRUE,
-           surv.scale = "percent",
-           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
-```
-
-#### Women
-
-```{r}
-#| label: fig-overall-survival-sex-women
-#| fig-cap: Overall survival according with age in women
-#| fig-width: 15
-#| fig-asp: 0.61
-
-Glioblastoma_surv_women <- Glioblastoma_surv %>% 
-  filter(sexo == "mujer")
-
-Supervivencia_women <- survfit(Surv(OS_mo, exitus)~edad_categoria,
-                         data=Glioblastoma_surv_women)
-
-ggsurvplot(Supervivencia_women, font.x = c(16, "bold"), font.y = c(16, "bold"),
-           ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "N= 94; Median OS: <70y 14 mo vs >=70y 7 mo", surv.median.line = "hv",
-           font.tickslab = c(12), legend = "none", risk.table = TRUE, 
-           break.time.by = 6, xlim = c(0,216),
-           pval=TRUE, pval.method = TRUE,
-           surv.scale = "percent",
-           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
-```
-
-#### Men
-
-```{r}
-#| label: fig-overall-survival-sex-men
-#| fig-cap: Overall survival according with age in men
-#| fig-width: 15
-#| fig-asp: 0.61
-
-Glioblastoma_surv_men <- Glioblastoma_surv %>% 
-  filter(sexo == "hombre")
-
-Supervivencia_men <- survfit(Surv(OS_mo, exitus)~edad_categoria,
-                         data=Glioblastoma_surv_men)
-
-ggsurvplot(Supervivencia_men, font.x = c(16, "bold"), font.y = c(16, "bold"),
-           ylab = "Overall survival probability", xlab = "Time in months",
-           caption = "N= 146; Median OS: <70y 14 mo vs >=70y 10 mo", surv.median.line = "hv",
-           font.tickslab = c(12), legend = "none", risk.table = TRUE, 
-           break.time.by = 6, xlim = c(0,216),
-           pval=TRUE, pval.method = TRUE,
-           surv.scale = "percent",
-           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
-```
-
-### According with surgery
-
-```{r}
-#| label: fig-overall-survival-surgery
-#| fig-cap: Overall survival according with surgical resection
-#| fig-width: 15
-#| fig-asp: 0.61
 
 Supervivencia_reseccion <- survfit(Surv(OS_mo, exitus)~Tipo_reseccion_tumoral_IQ,
-                              data=Glioblastoma_surv)
+                              data = Glioblastoma_surv)
 
 ggsurvplot(Supervivencia_reseccion, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
-           risk.table = FALSE, break.time.by = 10, xlim = c(0,216),
-           surv.scale = "percent", legend.labs = c("Total", "Subtotal", "Parcial", "Biopsiado"),
+           risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+           surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
            pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
 ```
 
-La siguiente gráfica es la misma que la anterior, pero he agrupado como una categoría "subtotal/parcial". 
+**OS de acuerdo al tipo de resección valorada en cirugía en el grupo <= 70 años**
 
 ```{r}
-#| label: fig-overall-survival-surgery-2
-#| fig-cap: Overall survival according with surgical resection 2
-#| fig-width: 15
-#| fig-asp: 0.61
+#| label: fig-overall-survival-tiporeseccion-grupoEdad-menor70
+#| fig-cap: Overall survival according with surgery type of resection in the group <=70y
+#| fig-width: 17
+#| fig-height: 11
 
-Glioblastoma_surv_recode <- Glioblastoma_surv %>%
-  mutate(Tipo_reseccion_tumoral_IQ = case_when(Tipo_reseccion_tumoral_IQ == "total" ~ "total",
-                                               Tipo_reseccion_tumoral_IQ == "subtotal" ~ "subtotal/parcial",
-                                               Tipo_reseccion_tumoral_IQ == "parcial" ~ "subtotal/parcial",
-                                               Tipo_reseccion_tumoral_IQ == "biopsiado" ~ "biopsiado")
-         )
+Supervivencia_reseccion_2 <- survfit(Surv(OS_mo, exitus)~Tipo_reseccion_tumoral_IQ,
+                                     data = Glioblastoma_surv_joven)
 
 
-Supervivencia_reseccion2 <- survfit(Surv(OS_mo, exitus)~Tipo_reseccion_tumoral_IQ,
-                                   data=Glioblastoma_surv_recode)
 
-ggsurvplot(Supervivencia_reseccion2, font.x = c(20, "bold"), font.y = c(20, "bold"),
+ggsurvplot(Supervivencia_reseccion_2, font.x = c(20, "bold"), font.y = c(20, "bold"),
+                ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+                risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+                surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+                pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+
+
+```
+
+
+**OS de acuerdo al tipo de resección valorada en cirugía en el grupo > 70 años**
+
+```{r}
+#| label: fig-overall-survival-tiporeseccion-grupoEdad-mayor70
+#| fig-cap: Overall survival according with surgery type of resection in the group >70y
+#| fig-width: 17
+#| fig-height: 11
+
+Supervivencia_reseccion_3 <- survfit(Surv(OS_mo, exitus)~Tipo_reseccion_tumoral_IQ,
+                                     data = Glioblastoma_surv_nojoven)
+
+ggsurvplot(Supervivencia_reseccion_3, font.x = c(20, "bold"), font.y = c(20, "bold"),
+                ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+                risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+                surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+                pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+**OS de acuerdo al tipo de resección valorada por RM**
+
+```{r}
+#| label: fig-overall-survival-tiporeseccion-RM
+#| fig-cap: Overall survival according with MR type of resection
+#| fig-width: 16
+#| fig-height: 11
+
+
+Supervivencia_reseccion_4 <- survfit(Surv(OS_mo, exitus)~Resto_tumoral_RM_postquirurgica,
+                              data = Glioblastoma_surv)
+
+ggsurvplot(Supervivencia_reseccion_4, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
-           risk.table = TRUE, break.time.by = 10, xlim = c(0,216),
-           surv.scale = "percent", legend.labs = c("Biopsiado", "Subtotal/parcial", "Total"),
+           risk.table = FALSE, break.time.by = 6, xlim = c(0,216),
+           surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
            pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
 ```
+
+**OS de acuerdo al tipo de resección valorada por RM en el grupo <= 70 años**
+
+```{r}
+#| label: fig-overall-survival-tiporeseccion-RM-grupoEdad-menor70
+#| fig-cap: Overall survival according with MR type of resection in the group <=70y
+#| fig-width: 17
+#| fig-height: 11
+
+Supervivencia_reseccion_5 <- survfit(Surv(OS_mo, exitus)~Resto_tumoral_RM_postquirurgica,
+                                     data = Glioblastoma_surv_joven)
+
+
+
+ggsurvplot(Supervivencia_reseccion_5, font.x = c(20, "bold"), font.y = c(20, "bold"),
+                ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+                risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+                surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+                pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+**OS de acuerdo al tipo de resección valorada por RM en el grupo > 70 años**
+
+```{r}
+#| label: fig-overall-survival-tiporeseccion-RM-grupoEdad-mayor70
+#| fig-cap: Overall survival according with MR type of resection in the group >70y
+#| fig-width: 17
+#| fig-height: 11
+
+Supervivencia_reseccion_3 <- survfit(Surv(OS_mo, exitus)~Resto_tumoral_RM_postquirurgica,
+                                     data = Glioblastoma_surv_nojoven)
+
+ggsurvplot(Supervivencia_reseccion_3, font.x = c(20, "bold"), font.y = c(20, "bold"),
+                ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+                risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+                surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+                pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+**OS en pacientes tratados con STUPP**
+
+```{r}
+Glioblastoma_STUPP <- Glioblastoma_surv %>% 
+  filter(Tto_esquema == "STUPP")
+```
+
+```{r}
+#| label: fig-overall-survival-STUPP
+#| fig-cap: Overall survival according with age in patients with STUPP scheme
+#| fig-width: 17
+#| fig-height: 11
+
+Supervivencia_stupp <- survfit(Surv(OS_mo, exitus)~edad_categoria,
+                         data = Glioblastoma_STUPP)
+Supervivencia_stupp
+
+ggsurvplot(Supervivencia_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "Overall survival probability", xlab = "Time in months",
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+           surv.scale = "percent",
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+
+**OS en pacietnes tratados con PERRY**
+
+```{r}
+Glioblastoma_PERRY <- Glioblastoma_surv %>% 
+  filter(Tto_esquema == "PERRY")
+```
+
+```{r}
+#| label: fig-overall-survival-PERRY
+#| fig-cap: Overall survival according with age in patients with PERRY scheme
+#| fig-width: 17
+#| fig-height: 11
+
+Supervivencia_perry <- survfit(Surv(OS_mo, exitus)~edad_categoria,
+                         data = Glioblastoma_PERRY)
+Supervivencia_perry
+
+ggsurvplot(Supervivencia_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "Overall survival probability", xlab = "Time in months",
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+           surv.scale = "percent",
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+**OS de acuerdo al sexo en pacientes elderly >70 años**
+
+```{r}
+#| label: fig-overall-survival-sexo-grupoEdad-mayor70
+#| fig-cap: Overall survival according with sex in the group >70y
+#| fig-width: 17
+#| fig-height: 11
+
+Supervivencia_sexo_elderly <- survfit(Surv(OS_mo, exitus)~sexo,
+                                     data = Glioblastoma_surv_nojoven)
+Supervivencia_sexo_elderly
+
+ggsurvplot(Supervivencia_sexo_elderly, font.x = c(20, "bold"), font.y = c(20, "bold"),
+                ylab = "Overall survival probability", xlab = "Time in months", surv.median.line = "hv", 
+                risk.table = TRUE, break.time.by = 6, xlim = c(0,216),
+                surv.scale = "percent", 
+                pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+
 
 ## PFS
 
-Hemos evaluado el PFS (progression free survival) a la primera línea de tratamiento la primera vez que lo recibieron, tomando en cuenta si el paciente tiene progresión ya sea clínica o radiológica. Se tomaron todos aquellos pacientes que completaron la primera línea de tratamiento. En la siguiente tabla se presentan aquellos que hemos excluido que tenían fecha final de tratamiento a primera línea, pero que la fecha de no progresión/progresión era anterior a finalizar el tratamiento. 
+La PFS fue calculada tomando en cuenta la fecha de inicio de tratamiento en primera línea y la fecha de progresión o último seguimiento sin progresión. 
 
 ```{r}
-#| label: tbl-excluidos
-#| tbl-cap: Excluded in the analysis of PFS that have received TMZ
-
-Glioblastoma_PFS_excluded <- Glioblastoma %>%
-  drop_na(ILP_TMZ_1L_days)%>%
+Glioblastoma_PFS <- Glioblastoma_DB %>% 
   drop_na(Progresion_a1Lcon_TMZ) %>% 
-  filter(ILP_TMZ_1L_days < 0) %>% 
-  mutate(Progresion_a1Lcon_TMZ = factor(Progresion_a1Lcon_TMZ, levels = c("0", "1"), 
-                                        labels = c("No progresa", "Progresa")))
+  drop_na(ILP_TMZ_1L_mo) %>% 
+  mutate(Tipo_reseccion_tumoral_IQ = 
+           factor(
+             Tipo_reseccion_tumoral_IQ, levels = c("biopsiado", "parcial", "subtotal", "total")
+             ),
+         Resto_tumoral_RM_postquirurgica = 
+           factor(
+             Resto_tumoral_RM_postquirurgica, levels = c("biopsiado", "parcial", "subtotal", "total")
+           )
+         )
 
+Glioblastoma_PFS_joven <- Glioblastoma_PFS %>% 
+  filter(edad_categoria == "<=70")
 
-
-Tabla_excluded_PFS <- Glioblastoma_PFS_excluded %>% 
-  select(edad_dx, Tto_esquema, ILP_TMZ_1L_days, Progresion_a1Lcon_TMZ, sexo) %>% 
-  tbl_summary(by = Progresion_a1Lcon_TMZ, type = list(where(is.numeric) ~ "continuous",
-                          all_dichotomous() ~ "categorical")) 
-Tabla_excluded_PFS
+Glioblastoma_PFS_nojoven <- Glioblastoma_PFS %>% 
+  filter(edad_categoria == ">70")
 ```
 
 
-### All patients
-
-```{r}
-#| label: fig-PFS-survival
-#| fig-cap: PFS in all patients included in the study
-#| fig-width: 15
-#| fig-asp: 0.61
-
-Glioblastoma_PFS <- Glioblastoma %>%
-  drop_na(ILP_TMZ_1L_mo)%>%
-  drop_na(Progresion_a1Lcon_TMZ)
-
-PFS_global <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~1,
-                      data=Glioblastoma_PFS)
-
-ggsurvplot(PFS_global, font.x = c(20, "bold"), font.y = c(20, "bold"),
-           ylab = "PFS probability", xlab = "Time in months",
-           caption = "N= 198; Median PFS: 1 mo", surv.median.line = "hv",
-           legend = "none", break.time.by = 10, xlim = c(0,165),
-           surv.scale = "percent")
-```
-
-### According with age
+**PFS primera línea**
 
 ```{r}
 #| label: fig-PFS-age
 #| fig-cap: PFS according with age
-#| fig-width: 15
-#| fig-asp: 0.61
+#| fig-width: 16
+#| fig-height: 11
 
 PFS_edad <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~edad_categoria,
-                    data=Glioblastoma_PFS)
+                    data = Glioblastoma_PFS)
 
 ggsurvplot(PFS_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "PFS probability", xlab = "Time in months",
-           caption = "N= 198; Median PFS: <70y 1 mo vs >=70y 0 mo", surv.median.line = "hv",
-           legend = "none", risk.table = TRUE, break.time.by = 10, xlim = c(0,165),
-           surv.scale = "percent",
+           caption = "N= 201; Median PFS: <=70y 8 mo vs >70y 5 mo", surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", 
            pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
 ```
 
-### According with sex
-
-#### Overall
+**PFS de acuerdo al tipo de resección valorada en cirugía**
 
 ```{r}
-#| label: fig-PFS-sex
-#| fig-cap: PFS according with sex
-#| fig-width: 15
-#| fig-asp: 0.61
+#| label: fig-PFS-tiporeseccion-cirugia
+#| fig-cap: PFS according with the surgery type of resection
+#| fig-width: 16
+#| fig-height: 11
 
-PFS_sexo <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~sexo,
-                    data=Glioblastoma_PFS)
+PFS_reseccion_cirugia <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~Tipo_reseccion_tumoral_IQ,
+                    data = Glioblastoma_PFS)
 
-ggsurvplot(PFS_sexo, font.x = c(16, "bold"), font.y = c(16, "bold"),
+ggsurvplot(PFS_reseccion_cirugia, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "PFS probability", xlab = "Time in months",
-           caption = "Median PFS = 1 mo (man) and 1 mo (woman)", surv.median.line = "hv",
-           font.tickslab = c(12), legend = "none", risk.table = TRUE, 
-           break.time.by = 10, xlim = c(0,165),
-           pval=TRUE, pval.method = TRUE,
-           surv.scale = "percent",
-           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
 ```
 
-#### Women
+**PFS de acuerdo al tipo de resección valorada en cirugía en el grupo <=70y**
 
 ```{r}
-#| label: fig-PFS-sex-women
-#| fig-cap: PFS according with age in women
-#| fig-width: 15
-#| fig-asp: 0.61
+#| label: fig-PFS-tiporeseccion-cirugia-joven
+#| fig-cap: PFS according with the surgery type of resection in the group <= 70y
+#| fig-width: 16
+#| fig-height: 11
 
-Glioblastoma_PFS_women <- Glioblastoma_PFS %>% 
-  filter(sexo == "mujer")
+PFS_reseccion_cirugia_joven <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~Tipo_reseccion_tumoral_IQ,
+                    data = Glioblastoma_PFS_joven)
 
-PFS_women <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~edad_categoria,
-                     data=Glioblastoma_PFS_women)
-
-ggsurvplot(PFS_women, font.x = c(16, "bold"), font.y = c(16, "bold"),
+ggsurvplot(PFS_reseccion_cirugia_joven, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "PFS probability", xlab = "Time in months",
-           caption = "N= 76; Median PFS: <70y 1 mo vs >=70y 0 mo", surv.median.line = "hv",
-           font.tickslab = c(12), legend = "none", risk.table = TRUE, 
-           break.time.by = 5, xlim = c(0,100),
-           pval=TRUE, pval.method = TRUE,
-           surv.scale = "percent",
-           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
 ```
 
-#### Men
+**PFS de acuerdo al tipo de resección valorada en cirugía en el grupo >70y**
 
 ```{r}
-#| label: fig-PFS-sex-men
-#| fig-cap: PFS according with age in men
-#| fig-width: 15
-#| fig-asp: 0.61
+#| label: fig-PFS-tiporeseccion-cirugia-nojoven
+#| fig-cap: PFS according with the surgery type of resection in the group > 70y
+#| fig-width: 16
+#| fig-height: 11
 
-Glioblastoma_PFS_men <- Glioblastoma_PFS %>% 
-  filter(sexo == "hombre")
+PFS_reseccion_cirugia_nojoven <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~Tipo_reseccion_tumoral_IQ,
+                    data = Glioblastoma_PFS_nojoven)
 
-PFS_men <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~edad_categoria,
-                   data=Glioblastoma_PFS_men)
-
-ggsurvplot(PFS_men, font.x = c(16, "bold"), font.y = c(16, "bold"),
+ggsurvplot(PFS_reseccion_cirugia_nojoven, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "PFS probability", xlab = "Time in months",
-           caption = "N= 122; Median PFS: <70y 1 mo vs >=70y 0 mo", surv.median.line = "hv",
-           font.tickslab = c(12), legend = "none", risk.table = TRUE, 
-           break.time.by = 10, xlim = c(0,165),
-           pval=TRUE, pval.method = TRUE,
-           surv.scale = "percent",
-           pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
 ```
+
+
+**PFS de acuerdo al tipo de resección valorada por RM**
+
+```{r}
+#| label: fig-PFS-tiporeseccion-RM
+#| fig-cap: PFS according with the MR type of resection
+#| fig-width: 16
+#| fig-height: 11
+
+PFS_reseccion_RM <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~Resto_tumoral_RM_postquirurgica,
+                    data = Glioblastoma_PFS)
+
+ggsurvplot(PFS_reseccion_RM, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "PFS probability", xlab = "Time in months",
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+**PFS de acuerdo al tipo de resección valorada por RM en el grupo <=70y**
+
+```{r}
+#| label: fig-PFS-tiporeseccion-RM-joven
+#| fig-cap: PFS according with the MR type of resection in the group <= 70y
+#| fig-width: 16
+#| fig-height: 11
+
+PFS_reseccion_RM_joven <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~Resto_tumoral_RM_postquirurgica,
+                    data = Glioblastoma_PFS_joven)
+
+ggsurvplot(PFS_reseccion_RM_joven, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "PFS probability", xlab = "Time in months",
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+**PFS de acuerdo al tipo de resección valorada por RM en el grupo >70y**
+
+```{r}
+#| label: fig-PFS-tiporeseccion-RM-nojoven
+#| fig-cap: PFS according with the MR type of resection in the group > 70y
+#| fig-width: 16
+#| fig-height: 11
+
+PFS_reseccion_RM_nojoven <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~Resto_tumoral_RM_postquirurgica,
+                    data = Glioblastoma_PFS_nojoven)
+
+ggsurvplot(PFS_reseccion_RM_nojoven, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "PFS probability", xlab = "Time in months",
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", legend.labs = c("biopsiado", "parcial", "subtotal", "total"),
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+**PFS en pacientes tratados con STUPP**
+
+```{r}
+Glioblastoma_PFS_STUPP <- Glioblastoma_PFS %>% 
+  filter(Tto_esquema == "STUPP")
+```
+
+
+```{r}
+#| label: fig-PFS-STUPP
+#| fig-cap: PFS according with age in patients treated with STUPP scheme
+#| fig-width: 16
+#| fig-height: 11
+
+PFS_stupp <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~edad_categoria,
+                    data = Glioblastoma_PFS_STUPP)
+PFS_stupp
+
+ggsurvplot(PFS_stupp, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "PFS probability", xlab = "Time in months",
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", 
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+**PFS en pacientes tratados con PERRY**
+
+```{r}
+Glioblastoma_PFS_PERRY <- Glioblastoma_PFS %>% 
+  filter(Tto_esquema == "PERRY")
+```
+
+```{r}
+#| label: fig-PFS-PERRY
+#| fig-cap: PFS according with age in patients treated with PERRY scheme
+#| fig-width: 16
+#| fig-height: 11
+
+PFS_perry <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~edad_categoria,
+                    data = Glioblastoma_PFS_PERRY)
+PFS_perry
+
+ggsurvplot(PFS_perry, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "PFS probability", xlab = "Time in months",
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", 
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
+**PFS de acuerdo al sexo en elderly (>70 años)**
+
+```{r}
+#| label: fig-PFS-sexo-cirugia-nojoven
+#| fig-cap: PFS according with the sex in the group > 70y
+#| fig-width: 16
+#| fig-height: 11
+
+PFS_sexo_elderly <- survfit(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~sexo,
+                    data = Glioblastoma_PFS_nojoven)
+PFS_sexo_elderly
+
+ggsurvplot(PFS_sexo_elderly, font.x = c(20, "bold"), font.y = c(20, "bold"),
+           ylab = "PFS probability", xlab = "Time in months",
+           surv.median.line = "hv",
+           legend = "none", risk.table = TRUE, break.time.by = 6, xlim = c(0,174),
+           surv.scale = "percent", 
+           pval=TRUE, pval.method = TRUE, pval.coord = c(60,0.50), pval.method.coor = c(60, 0.55))
+```
+
 
 # Cox regression and OS
 
@@ -855,11 +988,13 @@ De las variables anteriores se han seleccionado algunas y los siguientes modelos
 #| label: fig-forest-plot1
 #| fig-cap: Forest plot from Cox regression model 1.
 #| fig-width: 20
-#| fig-asp: 0.61
+#| fig-height: 20
 
 Modelo1_strata <- coxph(Surv(OS_mo, exitus)~ edad_categoria + Afectacion_epe + num_lesiones + tamano + edema +
                    Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + strata(ik_categoria) + strata(num_total_lineas), ties = "efron",
                  data = as.data.frame(Glioblastoma_surv))
+
+summary(Modelo1_strata)
 
 ggforest(Modelo1_strata, data = as.data.frame(Glioblastoma_surv) %>%  mutate("strata(ik_categoria)" = "ik_categoria", 
                                                                              "strata(num_total_lineas)" = "num_total_lineas"),fontsize = 1.5)
@@ -869,11 +1004,13 @@ ggforest(Modelo1_strata, data = as.data.frame(Glioblastoma_surv) %>%  mutate("st
 #| label: fig-forest-plot2
 #| fig-cap: Forest plot from Cox regression model 2.
 #| fig-width: 20
-#| fig-asp: 0.61
+#| fig-height: 20
 
 Modelo2_strata <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_SNC_2 + Afectacion_epe + num_lesiones + tamano + edema +
                    Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + strata(ik_categoria) + strata(num_total_lineas), ties = "efron",
                  data = as.data.frame(Glioblastoma_surv))
+
+summary(Modelo2_strata)
 
 ggforest(Modelo2_strata, data = as.data.frame(Glioblastoma_surv) %>%  mutate("strata(ik_categoria)" = "ik_categoria", 
                                                                              "strata(num_total_lineas)" = "num_total_lineas"),fontsize = 1.5)
@@ -1188,13 +1325,16 @@ Este es el modelo que salió significativo.
 ```{r}
 #| label: fig-forest-plotPFS2
 #| fig-cap: Forest plot from Cox regression model for the PFS to first line of TMZ treatment 2.
-#| fig-width: 20
-#| fig-asp: 0.61
+#| fig-width: 12
+#| fig-height: 10
+
 
 
 Modelo1<- coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ edad_categoria + num_lesiones + 
                           Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria + num_total_lineas, 
                         ties = "efron", data = as.data.frame(Glioblastoma_PFS))
+
+summary(Modelo1)
 
 ggforest(Modelo1, data = as.data.frame(Glioblastoma_PFS), fontsize = 1.5)
 ```
