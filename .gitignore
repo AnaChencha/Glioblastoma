@@ -2,6 +2,7 @@
 .Rhistory
 .RData
 .Ruserdata
+*sandbox.R
 *.csv
 *.txt
 *.xlsx
@@ -15,3 +16,4 @@
 .httr-oauth
 .DS_Store
 carpeta_personal/
+
