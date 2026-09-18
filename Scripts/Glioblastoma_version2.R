@@ -424,7 +424,7 @@ ILP_queries <- Glioblastoma %>%
            Tto_esquema == "fallecido antes")
   
 
-setwd("M:/Glioblastoma/Glioblastoma/Datasets")
+setwd("M:/Glioblastoma/Glioblastoma_Blanca/Datasets")
 writexl::write_xlsx(
   list("Glioblastoma_DB" = Glioblastoma_DB,  
        "OS_queries" = OS_queries,
