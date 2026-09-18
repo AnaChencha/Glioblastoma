@@ -118,6 +118,9 @@ Glioblastoma$Sint_debut <- recode(Glioblastoma$Sint_debut,
 
 ##Antecedentes Patológicos------
 
+####Añadir definición de los AP
+
+
 ###SNC si o no-----
 
 
