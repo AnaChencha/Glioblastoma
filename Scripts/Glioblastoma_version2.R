@@ -560,7 +560,7 @@ Tabla_resumen_sexo
 ##Supervivencia global -------
 
 Glioblastoma_DB <- read_xlsx(
-  here("Analisis", "Glioblastoma_report.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
+  here("Datasets", "Glioblastoma_report.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
 
 Glioblastoma_surv <- Glioblastoma_DB %>% 
   drop_na(exitus) %>% 
@@ -607,6 +607,18 @@ Glioblastoma_surv <- Glioblastoma_DB %>%
 
 Supervivencia_edad <- survfit(Surv(OS_mo, exitus)~edad_categoria,
                               data = Glioblastoma_surv)
+
+Supervivencia_sexo <- survfit(Surv(OS_mo, exitus) ~ sexo,
+  data = Glioblastoma_surv)
+
+Supervivencia_ik <- survfit(Surv(OS_mo, exitus) ~ ik_categoria,
+  data = Glioblastoma_surv)
+
+Supervivencia_global <- survfit(Surv(OS_mo, exitus) ~ 1,
+  data = Glioblastoma_surv)
+
+
+
 
 ggsurvplot(Supervivencia_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "Overall survival probability", xlab = "Time in months",
@@ -721,7 +733,7 @@ ggsurvplot(PFS_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
 
 #GRAFICOS supervivencia-----
 
-setwd("M:/Glioblastoma/Glioblastoma") #Fijar directorio
+setwd("M:/Glioblastoma/Glioblastoma_Blanca") #Fijar directorio
 #dir.create("Graficos/") #Para crear una carpeta
 
 pdf("Graficos/KaplanMeier.pdf", width = 16, height = 8, onefile = TRUE)
@@ -808,8 +820,7 @@ Modelo1_strata3 <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV_2 + Afectac
                            Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria + num_total_lineas, ties = "efron",
                          data = as.data.frame(Glioblastoma_surv))
 
-cox.zph(cox.zph(Modelo1_strata, transform = "identity"), transform = "identity")
-
+cox.zph(Modelo1_strata, transform = "identity")
 cox.zph(Modelo1_strata3)
 
 summary(Modelo1_strata2)
