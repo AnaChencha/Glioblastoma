@@ -17,9 +17,159 @@ library(survminer)
 library(ggplot2)
 library(here)
 library(ggpubr)
+library(dplyr)
+
+str()
+colnames()
+View(Glioblastoma[c("", "")])
+
 
 Glioblastoma <- read_xlsx(
-  here("Docs", "BdD 27.3.25 BUENA_analisis.xlsx"), sheet = "BBDD_analisis", col_names = TRUE)
+  here("Docs", "1.0-BdD_10.7.26_Julio2026.xlsx"), sheet = "BBDD_Blanca", col_names = TRUE)
+
+#Corregir columnas de fechas
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    f_nacimiento = if_else(
+      grepl("^[0-9]+$", f_nacimiento),
+      as.character(as.Date(as.numeric(f_nacimiento),
+                           origin = "1899-12-30")),
+      f_nacimiento
+    ),
+    
+    fecha_dx_AP = if_else(
+      grepl("^[0-9]+$", fecha_dx_AP),
+      as.character(as.Date(as.numeric(fecha_dx_AP),
+                           origin = "1899-12-30")),
+      fecha_dx_AP
+    ),
+    
+    tto_fech_inicio = if_else(
+      grepl("^[0-9]+$", tto_fech_inicio),
+      as.character(as.Date(as.numeric(tto_fech_inicio),
+                           origin = "1899-12-30")),
+      tto_fech_inicio
+    ),
+    
+    fecha_exitus = if_else(
+      grepl("^[0-9]+$", fecha_exitus),
+      as.character(as.Date(as.numeric(fecha_exitus),
+                           origin = "1899-12-30")),
+      fecha_exitus
+    )
+  )
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    f_nacimiento = coalesce(
+      dmy(f_nacimiento),
+      ymd(f_nacimiento)
+    ),
+    fecha_dx_AP = coalesce(
+      dmy(fecha_dx_AP),
+      ymd(fecha_dx_AP)
+    ),
+    tto_fech_inicio = coalesce(
+      dmy(tto_fech_inicio),
+      ymd(tto_fech_inicio)
+    ),
+    fecha_exitus = coalesce(
+      dmy(fecha_exitus),
+      ymd(fecha_exitus)
+    )
+  )
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    seg_f_ultima_revision = as.Date(seg_f_ultima_revision)
+  )
+
+View(Glioblastoma[c("nhc", "f_nacimiento","fecha_dx_AP", "tto_fech_inicio", "seg_f_ultima_revision", "fecha_exitus" )])
+
+#Calcular edad de diagnostico
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(edad_dx = floor(
+    time_length(interval(f_nacimiento, fecha_dx_AP),
+                "years")))
+#4 tienen la fecha de exitus como fecha de nacimiento y 1 la fecha de diagnostico antes que de nacimiento 
+
+
+#Calcular OS en dias y meses
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    fecha_fin_OS = coalesce(
+      fecha_exitus,
+      as.Date(seg_f_ultima_revision)
+    ),
+    OS_days = as.numeric(
+      fecha_fin_OS - tto_fech_inicio
+    ),
+    OS_mo = round(
+      OS_days / 30.44,
+      2
+    )
+  )
+
+##Creo excel con los pacientes que hay que revisar 
+
+revisar_edad_dx <- Glioblastoma %>%
+  filter(
+    is.na(f_nacimiento) |
+      is.na(fecha_dx_AP) |
+      is.na(edad_dx) |
+      edad_dx < 18 |
+      fecha_dx_AP < f_nacimiento) %>%
+  select(Campo1,
+    nhc,
+    f_nacimiento,
+    fecha_dx_AP,
+    edad_dx)
+
+#Revisado fallo de copia, de edad de diagnostico antes de fecha de nacimiento o menores de 18 
+
+
+revisar_fecha_os <- Glioblastoma %>%
+  filter(fecha_exitus == f_nacimiento |
+      (!is.na(fecha_exitus) &
+         !is.na(fecha_dx_AP) &
+         fecha_exitus < fecha_dx_AP) |
+      (!is.na(fecha_exitus) &
+         !is.na(tto_fech_inicio) &
+         fecha_exitus < tto_fech_inicio) |
+      (!is.na(tto_esquema_linea1) |
+      is.na(OS_days)) %>%
+  select(
+    Campo1,
+    nhc,
+    tto_esquema_linea1,
+    fecha_dx_AP,
+    tto_fech_inicio,
+    seg_f_ultima_revision,
+    fecha_exitus,
+    fecha_fin_OS,
+    OS_days,
+    OS_mo)
+
+#Revisado fallo de copia, exitus antes de fecha del tto o dx, tto sin fecha de inicio 
+
+
+
+writexl::write_xlsx(list("revisar_edad_dx" = revisar_edad_dx , 
+                     "revisar_fecha_os"= revisar_fecha_os
+  ),
+  "Datasets/revision_pacientes.xlsx")
+
+View(Glioblastoma[c("nhc", "f_nacimiento","tto_fech_inicio", "seg_f_ultima_revision", "fecha_exitus", "fecha_fin_OS", "OS_mo", "OS_days", "tto_esquema_linea1")])
+
+
+
+#Filtro los que tienen menos de 18 y los que no tienen edad
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(edad_dx = ifelse(edad_dx < 18, NA, edad_dx))
 
 #He quitado aquellos pacientes que no tienen sexo ni edad
 Glioblastoma <- Glioblastoma %>%
@@ -52,6 +202,8 @@ Glioblastoma <- Glioblastoma  %>% mutate (edad_categoria_2 =
                                           edad_categoria_2 = factor(edad_categoria_2,
                                                                   labels = c("<45", ">=45"))
 )
+
+
 
 ##Numero líneas------
 
