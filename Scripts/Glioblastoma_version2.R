@@ -261,6 +261,29 @@ Glioblastoma$Sint_debut <- recode(Glioblastoma$Sint_debut,
 
 ##Antecedentes Patológicos------
 
+####Añadir definición de los AP
+
+Glioblastoma$AP_def <- recode(Glioblastoma$AP,
+                              "1"="oncol",
+                              "2" = "CV",
+                              "3"= "NF matosis",
+                              "4" = "reumaticas",
+                              "5" = "neumo",
+                              "6" = "cardio",
+                              "7"="endocrino",
+                              "8"= "CV+hipotiro",
+                              "9"="CV+neumo",
+                              "10"="neumo+digestivo",
+                              "11"="CV+cardio",
+                              "12" = "neuro",
+                              "13" = "epilepsia+cv",
+                              "14"= "art central retina",
+                              "15" = "CV+reuma",
+                              "16" = "CV+digest",
+                              "17" = "cv+neuro",
+                              .default = "no especificado"
+)
+
 ###SNC si o no-----
 
 
@@ -287,6 +310,8 @@ Glioblastoma <- Glioblastoma  %>% mutate (AP_SNC =
                                           AP_SNC = factor(AP_SNC,
                                                           levels = c("SNC", "No SNC", "no AP"))
 )
+
+
 
 #En esta siguiente clasificación me he quitado los que no tienen AP y solo centrándonos en los que tienen
 Glioblastoma <- Glioblastoma  %>% mutate (AP_SNC_2 =
