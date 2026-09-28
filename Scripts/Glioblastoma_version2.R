@@ -514,85 +514,6 @@ Glioblastoma <- Glioblastoma %>%
   )
 
 
-View(Glioblastoma[c("nhc", "f_nacimiento","Tto_esquema","tto_fech_inicio", 
-                    "seg_f_ultima_revision", "fecha_exitus", "fecha_fin_OS", "OS_mo", "OS_days","Fecha_ILP_1aL_1avez", "ILP_TMZ_1L_days", "ILP_TMZ_1L_mo")])
-str(Glioblastoma)
-
-
-####Creo excel con los pacientes que hay que revisar 
-
-#Revisar fallo de copia, de edad de diagnostico antes de fecha de nacimiento o menores de 18 p mayores de 100
-
-revisar_edad_dx <- Glioblastoma %>%
-  filter(
-    is.na(f_nacimiento) |
-      is.na(fecha_dx_AP) |
-      is.na(edad_dx) |
-      edad_dx < 18 |
-      edad_dx > 100 |
-      fecha_dx_AP < f_nacimiento
-  ) %>%
-  select(
-    Campo1,
-    nhc,
-    f_nacimiento,
-    fecha_dx_AP,
-    edad_dx
-  )
-
-#Revisar fallo de copia, exitus antes de fecha del tto o dx, tto sin fecha de inicio 
-
-revisar_fecha_os <- Glioblastoma %>%
-  filter(
-    fecha_exitus == f_nacimiento |
-      (!is.na(fecha_exitus) &
-         !is.na(fecha_dx_AP) &
-         fecha_exitus < fecha_dx_AP) |
-      (!is.na(fecha_exitus) &
-         !is.na(tto_fech_inicio) &
-         fecha_exitus < tto_fech_inicio) |
-      (!is.na(tto_esquema_linea1) &
-         is.na(tto_fech_inicio)) |
-      is.na(OS_days)
-  ) %>%
-  select(
-    Campo1,
-    nhc,
-    Tto_esquema,
-    fecha_dx_AP,
-    tto_fech_inicio,
-    seg_f_ultima_revision,
-    fecha_exitus,
-    fecha_fin_OS,
-    OS_days,
-    OS_mo
-  )
-
-
-
-writexl::write_xlsx(list("revisar_edad_dx" = revisar_edad_dx , 
-                         "revisar_fecha_os"= revisar_fecha_os
-),
-"Datasets/revision_pacientes.xlsx")
-
-
-
-#Filtro los que tienen menos de 18 y los que no tienen edad
-
-Glioblastoma <- Glioblastoma %>%
-  mutate(edad_dx = ifelse(edad_dx < 18, NA, edad_dx))
-
-#He quitado aquellos pacientes que no tienen sexo ni edad
-Glioblastoma <- Glioblastoma %>%
-  drop_na(sexo) %>% 
-  drop_na(edad_dx)
-Glioblastoma
-
-
-
-
-
-
 ###Pseudoprogresion------
 #Hay como código también 2 que sería "no realizada" y 99 que supongo es que no hay datos, estos se han quedado como NA
 
@@ -647,35 +568,81 @@ Glioblastoma_DB <- Glioblastoma_DB %>%
   mutate(across(c(DX_dosis_MIN, DX_dosis_cortis_MAX), as.numeric))
 
 
-###Queries-------
-#Calculé de nuevo la supervivencia y la PFS, hay cosas que no me cuadran
+
+
+####Creo excel con los pacientes que hay que revisar 
+
+#Filtro los que tienen menos de 18 y los que no tienen edad
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(edad_dx = ifelse(edad_dx < 18, NA, edad_dx))
+
+
+#Revisar fallo de copia, de edad de diagnostico antes de fecha de nacimiento o menores de 18 p mayores de 100
+
+revisar_edad_sexo_dx <- Glioblastoma %>%
+  filter(
+    is.na(f_nacimiento) |
+      is.na(fecha_dx_AP) |
+      is.na(edad_dx) |
+      is.na(sexo) |
+      edad_dx < 18 |
+      edad_dx > 100 |
+      fecha_dx_AP < f_nacimiento
+  ) %>%
+  select(
+    Campo1,
+    nhc,
+    f_nacimiento,
+    fecha_dx_AP,
+    edad_dx
+  )
+
+#He quitado aquellos pacientes que no tienen sexo ni edad
+Glioblastoma <- Glioblastoma %>%
+  drop_na(sexo) %>% 
+  drop_na(edad_dx)
+Glioblastoma
+
+#Revisar fallo de copia, exitus antes de fecha del tto o dx, tto sin fecha de inicio 
+
+revisar_fecha_os <- Glioblastoma %>%
+  filter(
+    fecha_exitus == f_nacimiento |
+      (!is.na(fecha_exitus) &
+         !is.na(fecha_dx_AP) &
+         fecha_exitus < fecha_dx_AP) |
+      (!is.na(fecha_exitus) &
+         !is.na(tto_fech_inicio) &
+         fecha_exitus < tto_fech_inicio) |
+      (!is.na(tto_esquema_linea1) &
+         is.na(tto_fech_inicio)) |
+      is.na(OS_days)
+  ) %>%
+  select(
+    Campo1,
+    nhc,
+    Tto_esquema,
+    fecha_dx_AP,
+    tto_fech_inicio,
+    seg_f_ultima_revision,
+    fecha_exitus,
+    fecha_fin_OS,
+    OS_days,
+    OS_mo
+  )
 
 
 
-OS_queries <- Glioblastoma %>% 
-  select(Campo1, nhc, exitus, fecha_exitus, seg_f_ultima_revision, Tto_esquema, tto_fech_inicio, OS_days, OS_mo) %>% 
-  filter(tto_fech_inicio == "0" | 
-           is.na(tto_fech_inicio) | 
-           is.na(fecha_exitus) & is.na(seg_f_ultima_revision) |
-           Tto_esquema == "no tratado" |
-           Tto_esquema == "fallecido antes")
+writexl::write_xlsx(list("revisar_edad_dx" = revisar_edad_sexo_dx , 
+                         "revisar_fecha_os"= revisar_fecha_os), 
+                    here("Datasets/revision_pacientes.xlsx"))
 
 
-ILP_queries <- Glioblastoma %>%  
-  select(Campo1, nhc, Progresion_a1Lcon_TMZ, Tto_esquema, tto_fech_inicio, Fecha_ILP_1aL_1avez, ILP_TMZ_1L_days, ILP_TMZ_1L_mo) %>% 
-  filter(tto_fech_inicio == "0" |
-           is.na(tto_fech_inicio) |
-           is.na(Fecha_ILP_1aL_1avez) |
-           Tto_esquema == "no tratado" |
-           Tto_esquema == "fallecido antes")
-  
 
 
-writexl::write_xlsx(
-  list("Glioblastoma_DB" = Glioblastoma_DB,  
-       "OS_queries" = OS_queries,
-       "ILP_queries" = ILP_queries),
-       here("Datasets", "Glioblastoma_report.xlsx"))
+
+      
 
 ##A partir de aquí empecé a trabajar este archivo en el quarto file para hacer un reporte. Lo de abajo son las pruebas...
 
