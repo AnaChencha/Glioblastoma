@@ -48,7 +48,7 @@ Glioblastoma <- Glioblastoma %>%
       TRUE ~ as.Date(NA)
     )
   )
-#Corregir columnas de fechas
+#Corregir columnas de fechas--------
 
 Glioblastoma <- Glioblastoma %>%
   mutate(
@@ -119,7 +119,7 @@ Glioblastoma <- Glioblastoma %>%
 
 
 
-#Calcular edad de diagnostico
+#Edad de diagnostico------
 
 Glioblastoma <- Glioblastoma %>%
   mutate(edad_dx = floor(
@@ -129,7 +129,7 @@ Glioblastoma <- Glioblastoma %>%
 
 
 
-#Calcular OS en dias y meses
+#OS en dias y meses------
 
 Glioblastoma <- Glioblastoma %>%
   mutate(
@@ -148,7 +148,7 @@ Glioblastoma <- Glioblastoma %>%
 
 
 
-#Calcular ILP
+#ILP------
 
 Glioblastoma <- Glioblastoma %>%
   mutate(
@@ -223,7 +223,8 @@ Glioblastoma <- Glioblastoma %>%
          respuesta_antiagio = case_when(respuesta_antiagio == 0 ~"no responde",
                                         respuesta_antiagio == 1 ~ "responde", 
                                         respuesta_antiagio == 2 ~ "no recibe",
-                                        respuesta_antiagio == 3 ~ "recibe, no evaluada"))
+                                        respuesta_antiagio == 3 ~ "recibe, no evaluada"),
+         PREtto_cortic_visita1Onco = as.numeric(PREtto_cortic_visita1Onco))
 
   
 ##Crisis epiléptica al debut ----
@@ -453,6 +454,10 @@ Glioblastoma <- Glioblastoma %>%
           ki67_categoria = factor(ki67_categoria, labels = c("<30", ">=30"))
           )#Proliferation index: more than 30 is considering as high
 
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(ki_67_por = as.numeric(ki_67_por))
+
 ##Datos RM--------
 
 #En Afectacion_meningea y Afectacion_epe hay un "9" que se clasificó como NA
@@ -495,7 +500,7 @@ Glioblastoma <- Glioblastoma %>%
                                   lobulo == "frontoparietal" ~ "frontal",
                                   lobulo == "frontotemporal" ~ "frontal",
                                   lobulo == "parietal" ~ " parietal", 
-                                  lobulo == "parietooccipital" ~ " parietal",
+                                  lobulo == "parietooccipital" ~ "parietal",
                                   lobulo == "parieto-temporal" ~"parietal",
                                   lobulo == "temporal" ~ "temporal",
                                   lobulo == "temporo-occipital" ~ "temporal",
@@ -509,9 +514,10 @@ Glioblastoma <- Glioblastoma %>%
                                   lobulo == "hipocampo" ~ "temporal", 
                                   lobulo == "transcalloso" ~ "cuerpo calloso",
                                   lobulo == "atrio ventricular" ~ "temporal", 
-                                  lobulo == "tronco" ~ "troco cerebral",
+                                  lobulo == "tronco" ~ "tronco cerebral",
                                   lobulo == "multiples" ~ "multiples")
   )
+
 
 
 ###Pseudoprogresion------
@@ -522,63 +528,70 @@ Glioblastoma <- Glioblastoma %>%
                                       Datos_pseudo_PGR == 1 ~ "si"))
 
 
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    Progresion_a1Lcon_TMZ = case_when(
+      Progresion_a1Lcon_TMZ == "0" ~ 0,
+      Progresion_a1Lcon_TMZ == "1" ~ 1,
+      Progresion_a1Lcon_TMZ %in% c("3", "4") ~ NA_real_,
+      TRUE ~ NA_real_
+    )
+  )
+
 ##Supervivencia------
 
-Glioblastoma_DB <- Glioblastoma %>% 
+Glioblastoma_DB <- Glioblastoma %>%
   
-  #Para poner NA en OS en casos que no cuadran
-  mutate(OS_mo = case_when(
-    is.na(tto_fech_inicio) | 
-      is.na(tto_fech_inicio) | 
-      is.na(fecha_exitus) & is.na(seg_f_ultima_revision) |
-      Tto_esquema == "no tratado" |
-      Tto_esquema == "fallecido antes" ~ NA,
-    TRUE ~ OS_mo),
-    OS_days = case_when(
-      is.na(tto_fech_inicio) | 
-        is.na(tto_fech_inicio) | 
-        is.na(fecha_exitus) & is.na(seg_f_ultima_revision) |
-        Tto_esquema == "no tratado" |
-        Tto_esquema == "fallecido antes" ~ NA,
-      TRUE ~ OS_days)
-    ) %>% 
+  # Edad
+  mutate(edad_dx = ifelse(edad_dx < 18 | edad_dx > 100, NA, edad_dx)
+  ) %>%
   
-  #Para poner NA en ILP en casos que no cuadran
-  mutate(ILP_TMZ_1L_mo = case_when(
-    is.na(tto_fech_inicio) |
+  # OS
+  mutate(OS_days = case_when(
       is.na(tto_fech_inicio) |
-      is.na(Fecha_ILP_1aL_1avez) |
-      Tto_esquema == "no tratado" |
-      Tto_esquema == "fallecido antes" ~ NA,
-    TRUE ~ ILP_TMZ_1L_mo), 
-    ILP_TMZ_1L_days = case_when(
+        (is.na(fecha_exitus) & is.na(seg_f_ultima_revision)) |
+        Tto_esquema %in% c("no tratado", "fallecido antes") |
+        OS_days < 0 ~ NA_real_,
+      TRUE ~ OS_days),
+    
+    OS_mo = case_when(is.na(tto_fech_inicio) |
+        (is.na(fecha_exitus) & is.na(seg_f_ultima_revision)) |
+        Tto_esquema %in% c("no tratado", "fallecido antes") |
+        OS_mo < 0 ~ NA_real_,
+      TRUE ~ OS_mo)
+  ) %>%
+  
+  # ILP
+  mutate(ILP_TMZ_1L_days = case_when(
       is.na(tto_fech_inicio) |
-        is.na(tto_fech_inicio) |
         is.na(Fecha_ILP_1aL_1avez) |
-        Tto_esquema == "no tratado" |
-        Tto_esquema == "fallecido antes" ~ NA,
-      TRUE ~ ILP_TMZ_1L_days)
-    )
+        Tto_esquema %in% c("no tratado", "fallecido antes") |
+        ILP_TMZ_1L_days < 0 ~ NA_real_,
+      TRUE ~ ILP_TMZ_1L_days),
+    
+    ILP_TMZ_1L_mo = case_when(
+      is.na(tto_fech_inicio) |
+        is.na(Fecha_ILP_1aL_1avez) |
+        Tto_esquema %in% c("no tratado", "fallecido antes") |
+        ILP_TMZ_1L_mo < 0 ~ NA_real_,
+      TRUE ~ ILP_TMZ_1L_mo)
+  ) %>%
   
-##Corticoides
-
-#Convertir a numérico corticoides
-
-Glioblastoma_DB <- Glioblastoma_DB %>% 
-  mutate(across(c(DX_dosis_MIN, DX_dosis_cortis_MAX), as.numeric))
-
-
-
-
-####Creo excel con los pacientes que hay que revisar 
-
-#Filtro los que tienen menos de 18 y los que no tienen edad
-
-Glioblastoma <- Glioblastoma %>%
-  mutate(edad_dx = ifelse(edad_dx < 18, NA, edad_dx))
+  # Corticoides
+  mutate(across(
+      c(DX_dosis_MIN, DX_dosis_cortis_MAX),
+      as.numeric)
+      ) %>%
+  
+  # Excluir pacientes sin sexo o edad
+  drop_na(sexo) %>%
+  drop_na(edad_dx)
 
 
-#Revisar fallo de copia, de edad de diagnostico antes de fecha de nacimiento o menores de 18 p mayores de 100
+####Creo excel con los pacientes que hay que revisar-------- 
+
+
+#Revisar fallo de copia, de edad de diagnostico antes de fecha de nacimiento o menores de 18 o mayores de 100
 
 revisar_edad_sexo_dx <- Glioblastoma %>%
   filter(
@@ -598,11 +611,7 @@ revisar_edad_sexo_dx <- Glioblastoma %>%
     edad_dx
   )
 
-#He quitado aquellos pacientes que no tienen sexo ni edad
-Glioblastoma <- Glioblastoma %>%
-  drop_na(sexo) %>% 
-  drop_na(edad_dx)
-Glioblastoma
+
 
 #Revisar fallo de copia, exitus antes de fecha del tto o dx, tto sin fecha de inicio 
 
@@ -617,7 +626,8 @@ revisar_fecha_os <- Glioblastoma %>%
          fecha_exitus < tto_fech_inicio) |
       (!is.na(tto_esquema_linea1) &
          is.na(tto_fech_inicio)) |
-      is.na(OS_days)
+      is.na(OS_days) |
+      OS_days < 0
   ) %>%
   select(
     Campo1,
@@ -632,11 +642,36 @@ revisar_fecha_os <- Glioblastoma %>%
     OS_mo
   )
 
+#Revisar problemas para calcular ILP , tto pero falta fecha de ini, fecha de progresión, ILP 0 o negativa, progresión anterior al inicio del tto
+
+revisar_fecha_ilp <- Glioblastoma %>%
+  filter(
+    (!is.na(Tto_esquema) &
+       is.na(tto_fech_inicio)) |
+      is.na(Fecha_ILP_1aL_1avez) |
+      is.na(ILP_TMZ_1L_days) |
+      ILP_TMZ_1L_days < 0 |
+      (!is.na(Fecha_ILP_1aL_1avez) &
+         !is.na(tto_fech_inicio) &
+         Fecha_ILP_1aL_1avez < tto_fech_inicio)
+  ) %>%
+  select(Campo1,
+    nhc,
+    Tto_esquema,
+    tto_fech_inicio,
+    Fecha_ILP_1aL_1avez,
+    ILP_TMZ_1L_days,
+    ILP_TMZ_1L_mo
+  )
 
 
-writexl::write_xlsx(list("revisar_edad_dx" = revisar_edad_sexo_dx , 
-                         "revisar_fecha_os"= revisar_fecha_os), 
-                    here("Datasets/revision_pacientes.xlsx"))
+writexl::write_xlsx(
+  list("Glioblastoma_DB" = Glioblastoma_DB,
+    "revisar_edad_dx" = revisar_edad_sexo_dx,
+    "revisar_fecha_os" = revisar_fecha_os,
+    "revisar_fecha_ilp" = revisar_fecha_ilp),
+  here("Datasets/revision_pacientes.xlsx")
+)
 
 
 

@@ -30,13 +30,15 @@ source(here::here("Glioblastoma_dependencies.R"))
 #| include: false
 
 Glioblastoma_DB <- read_xlsx(
-  here("Datasets", "Glioblastoma_report.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
+  here("Datasets", "revision_pacientes.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
 ```
 
 
 # Summary tables
 
 ## General
+
+En la base de datos anterior había dos columnas especificando la dosis mínima y máxima de corticoides recibida. En la nueva ya no están, este dato está vacío, lo he dejado para tomarlo en cuenta. 
 
 ```{r}
 theme_gtsummary_compact(font_size = 14)
@@ -61,7 +63,7 @@ Tabla con las características generales, haciendo la comparación de acuerdo a 
 #| tbl-cap: General characteristics according with age
 
 Tabla_resumen_1 <- Glioblastoma_DB %>% 
-  select(edad_categoria, edad_dx, Tto_esquema, OS_mo, OS_days, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+  select(edad_categoria, edad_dx, Tto_esquema, OS_mo, OS_days, HTA, DM, sexo, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
          lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
          num_lesiones, tamano, lobulo_group,
          Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2, Resto_tumoral_RM_postquirurgica,  
@@ -83,7 +85,7 @@ Tabla_resumen_1
 
 Tabla_resumen_2 <- Glioblastoma_DB %>% 
   filter(sexo == "mujer") %>% 
-  select(edad_categoria, edad_dx, Tto_esquema,OS_mo, OS_days, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+  select(edad_categoria, edad_dx, Tto_esquema,OS_mo, OS_days, HTA, DM, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
          lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
          num_lesiones, tamano, lobulo_group,
          Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2, Resto_tumoral_RM_postquirurgica,  
@@ -102,7 +104,7 @@ Tabla_resumen_2
 
 Tabla_resumen_3 <- Glioblastoma_DB %>% 
   filter(sexo == "hombre") %>% 
-  select(edad_categoria, edad_dx, Tto_esquema, OS_mo, OS_days, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+  select(edad_categoria, edad_dx, Tto_esquema, OS_mo, OS_days, HTA, DM, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
          lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
          num_lesiones, tamano, lobulo_group,
          Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2, Resto_tumoral_RM_postquirurgica,  
@@ -123,7 +125,7 @@ Tabla_resumen_3
 
 Tabla_resumen_sexo <- Glioblastoma_DB %>% 
   filter(edad_categoria == ">70") %>% 
-  select(sexo, edad_dx, Tto_esquema, OS_mo, OS_days, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
+  select(sexo, edad_dx, Tto_esquema, OS_mo, OS_days, HTA, DM, AP_SNC, AP_SNC_2, AP_CV, AP_CV_2,
          lateralidad, Afectacion_meningea, Afectacion_epe, multifocalidad, efecto_masa_dx, edema, 
          num_lesiones, tamano, lobulo_group,
          Evento_TVP_TE_sang_trom, Tipo_reseccion_tumoral_IQ, Tipo_reseccion_tumoral_IQ_2, Resto_tumoral_RM_postquirurgica,  
@@ -686,6 +688,30 @@ coxph(Surv(OS_mo, exitus)~ edad_categoria + sexo, data = Glioblastoma_surv) %>%
   tbl_regression(exp = TRUE)
 ```
 
+HTA
+
+```{r}
+coxph(Surv(OS_mo, exitus)~ HTA, data = Glioblastoma_surv) %>% 
+  tbl_regression(exp = TRUE)
+```
+
+```{r}
+coxph(Surv(OS_mo, exitus)~ edad_categoria + HTA, data = Glioblastoma_surv) %>% 
+  tbl_regression(exp = TRUE)
+```
+
+DM
+
+```{r}
+coxph(Surv(OS_mo, exitus)~ DM, data = Glioblastoma_surv) %>% 
+  tbl_regression(exp = TRUE)
+```
+
+```{r}
+coxph(Surv(OS_mo, exitus)~ edad_categoria + DM, data = Glioblastoma_surv) %>% 
+  tbl_regression(exp = TRUE)
+```
+
 Antecedentes patológicos del SNC 
 
 ```{r}
@@ -697,6 +723,7 @@ coxph(Surv(OS_mo, exitus)~ AP_SNC_2, data = Glioblastoma_surv) %>%
 coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_SNC_2, data = Glioblastoma_surv) %>% 
   tbl_regression(exp = TRUE)
 ```
+
 
 Antecedentes patológicos CV 
 
@@ -1037,6 +1064,30 @@ coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ sexo, data = Glioblastoma_PFS)
 
 ```{r}
 coxph(Surv(OS_mo, exitus)~ edad_categoria + sexo, data = Glioblastoma_surv) %>% 
+  tbl_regression(exp = TRUE)
+```
+
+HTA
+
+```{r}
+coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ HTA, data = Glioblastoma_PFS) %>% 
+  tbl_regression(exp = TRUE)
+```
+
+```{r}
+coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ edad_categoria + HTA, data = Glioblastoma_PFS) %>% 
+  tbl_regression(exp = TRUE)
+```
+
+DM
+
+```{r}
+coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ DM, data = Glioblastoma_PFS) %>% 
+  tbl_regression(exp = TRUE)
+```
+
+```{r}
+coxph(Surv(ILP_TMZ_1L_mo, Progresion_a1Lcon_TMZ)~ edad_categoria + DM, data = Glioblastoma_PFS) %>% 
   tbl_regression(exp = TRUE)
 ```
 
