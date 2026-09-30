@@ -4,6 +4,10 @@
 
 #CARGAR LIBRERIAS y ARCHIVO ----
 
+str()
+colnames()
+View(Glioblastoma[c("", "")])
+
 library(readxl)
 library(tidyverse)
 library(usethis)
@@ -17,15 +21,145 @@ library(survminer)
 library(ggplot2)
 library(here)
 library(ggpubr)
+library(dplyr)
+
+
+
 
 Glioblastoma <- read_xlsx(
-  here("Docs", "BdD 27.3.25 BUENA_analisis.xlsx"), sheet = "BBDD_analisis", col_names = TRUE)
+  here("Docs", "1.0-BdD_10.7.26_Julio2026.xlsx"), sheet = "BBDD_Blanca", col_names = TRUE)
 
-#He quitado aquellos pacientes que no tienen sexo ni edad
 Glioblastoma <- Glioblastoma %>%
-  drop_na(sexo) %>% 
-  drop_na(edad_dx)
-Glioblastoma
+  mutate(
+    Fecha_ILP_1aL_1avez = case_when(
+      grepl("^[0-9]+$", RM_seg_f_recidiva_PGR) ~
+        as.Date(as.numeric(RM_seg_f_recidiva_PGR),
+                origin = "1899-12-30"),
+      
+      grepl("/", RM_seg_f_recidiva_PGR, fixed = TRUE) ~
+        dmy(RM_seg_f_recidiva_PGR),
+      
+      grepl("-", RM_seg_f_recidiva_PGR, fixed = TRUE) ~
+        coalesce(
+          ymd(RM_seg_f_recidiva_PGR),
+          dmy(RM_seg_f_recidiva_PGR)
+        ),
+      
+      TRUE ~ as.Date(NA)
+    )
+  )
+#Corregir columnas de fechas--------
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    f_nacimiento = if_else(
+      grepl("^[0-9]+$", f_nacimiento),
+      as.character(as.Date(as.numeric(f_nacimiento),
+                           origin = "1899-12-30")),
+      f_nacimiento
+    ),
+    
+    fecha_dx_AP = if_else(
+      grepl("^[0-9]+$", fecha_dx_AP),
+      as.character(as.Date(as.numeric(fecha_dx_AP),
+                           origin = "1899-12-30")),
+      fecha_dx_AP
+    ),
+    
+    tto_fech_inicio = if_else(
+      grepl("^[0-9]+$", tto_fech_inicio),
+      as.character(as.Date(as.numeric(tto_fech_inicio),
+                           origin = "1899-12-30")),
+      tto_fech_inicio
+    ),
+    
+    RM_seg_f_recidiva_PGR = if_else(
+      grepl("^[0-9]+$", RM_seg_f_recidiva_PGR),
+      as.character(as.Date(as.numeric(RM_seg_f_recidiva_PGR),
+                           origin = "1899-12-30")),
+      RM_seg_f_recidiva_PGR
+    ),
+    
+    fecha_exitus = if_else(
+      grepl("^[0-9]+$", fecha_exitus),
+      as.character(as.Date(as.numeric(fecha_exitus),
+                           origin = "1899-12-30")),
+      fecha_exitus
+    )
+  )
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    f_nacimiento = coalesce(
+      dmy(f_nacimiento),
+      ymd(f_nacimiento)
+    ),
+    fecha_dx_AP = coalesce(
+      dmy(fecha_dx_AP),
+      ymd(fecha_dx_AP)
+    ),
+    tto_fech_inicio = coalesce(
+      dmy(tto_fech_inicio),
+      ymd(tto_fech_inicio)
+    ),
+    Fecha_ILP_1aL_1avez  = coalesce(
+      dmy(Fecha_ILP_1aL_1avez ),
+      ymd(Fecha_ILP_1aL_1avez )
+    ),
+    fecha_exitus = coalesce(
+      dmy(fecha_exitus),
+      ymd(fecha_exitus)
+    )
+  )
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    seg_f_ultima_revision = as.Date(seg_f_ultima_revision)
+  )
+
+
+
+#Edad de diagnostico------
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(edad_dx = floor(
+    time_length(interval(f_nacimiento, fecha_dx_AP),
+                "years")))
+#2 tienen la fecha de exitus como fecha de nacimiento y fecha de dx y 2 la fecha de diagnostico antes que de nacimiento 
+
+
+
+#OS en dias y meses------
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    fecha_fin_OS = coalesce(
+      fecha_exitus,
+      seg_f_ultima_revision
+    ),
+    OS_days = as.numeric(
+      fecha_fin_OS - tto_fech_inicio
+    ),
+    OS_mo = round(
+      OS_days / 30.44,
+      2
+    )
+  )
+
+
+
+#ILP------
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    ILP_TMZ_1L_days = as.numeric(
+      Fecha_ILP_1aL_1avez - tto_fech_inicio
+    ),
+    ILP_TMZ_1L_mo = round(
+      ILP_TMZ_1L_days / 30.44,
+      2
+    )
+  )
 
 
 #Recodificaciones------
@@ -52,6 +186,15 @@ Glioblastoma <- Glioblastoma  %>% mutate (edad_categoria_2 =
                                           edad_categoria_2 = factor(edad_categoria_2,
                                                                   labels = c("<45", ">=45"))
 )
+
+
+##HTA y diabetes ----
+
+
+Glioblastoma$HTA <- recode(Glioblastoma$HTA,
+                                           "0" = "no", "1" = "si")
+Glioblastoma$DM <- recode(Glioblastoma$DM,
+                           "0" = "no", "1" = "si")
 
 ##Numero líneas------
 
@@ -80,7 +223,8 @@ Glioblastoma <- Glioblastoma %>%
          respuesta_antiagio = case_when(respuesta_antiagio == 0 ~"no responde",
                                         respuesta_antiagio == 1 ~ "responde", 
                                         respuesta_antiagio == 2 ~ "no recibe",
-                                        respuesta_antiagio == 3 ~ "recibe, no evaluada"))
+                                        respuesta_antiagio == 3 ~ "recibe, no evaluada"),
+         PREtto_cortic_visita1Onco = as.numeric(PREtto_cortic_visita1Onco))
 
   
 ##Crisis epiléptica al debut ----
@@ -91,7 +235,7 @@ Glioblastoma$Crisis_epilep_debut <- recode(Glioblastoma$Crisis_epilep_debut,
 
 
 ##Tratamiento-----
-Glioblastoma$Tto_esquema <- recode(Glioblastoma$Tto_ESQUEMA_linea1,
+Glioblastoma$Tto_esquema <- recode(Glioblastoma$tto_esquema_linea1,
                                   "0" = "no tratado", "1" = "STUPP",
                                   "2" = "PERRY", "3" = "TMZ mono", "4" = "RT-QT secu",
                                   "5" = "RT exclusiva", "6" = "fallecido antes", "7" = "Coombs"
@@ -120,6 +264,29 @@ Glioblastoma$Sint_debut <- recode(Glioblastoma$Sint_debut,
 
 ####Añadir definición de los AP
 
+<<<<<<< HEAD
+=======
+Glioblastoma$AP_def <- recode(Glioblastoma$AP,
+                              "1"="oncol",
+                              "2" = "CV",
+                              "3"= "NF matosis",
+                              "4" = "reumaticas",
+                              "5" = "neumo",
+                              "6" = "cardio",
+                              "7"="endocrino",
+                              "8"= "CV+hipotiro",
+                              "9"="CV+neumo",
+                              "10"="neumo+digestivo",
+                              "11"="CV+cardio",
+                              "12" = "neuro",
+                              "13" = "epilepsia+cv",
+                              "14"= "art central retina",
+                              "15" = "CV+reuma",
+                              "16" = "CV+digest",
+                              "17" = "cv+neuro",
+                              .default = "no especificado"
+)
+>>>>>>> Pruebas_blanca
 
 ###SNC si o no-----
 
@@ -147,6 +314,8 @@ Glioblastoma <- Glioblastoma  %>% mutate (AP_SNC =
                                           AP_SNC = factor(AP_SNC,
                                                           levels = c("SNC", "No SNC", "no AP"))
 )
+
+
 
 #En esta siguiente clasificación me he quitado los que no tienen AP y solo centrándonos en los que tienen
 Glioblastoma <- Glioblastoma  %>% mutate (AP_SNC_2 =
@@ -288,6 +457,10 @@ Glioblastoma <- Glioblastoma %>%
           ki67_categoria = factor(ki67_categoria, labels = c("<30", ">=30"))
           )#Proliferation index: more than 30 is considering as high
 
+
+Glioblastoma <- Glioblastoma %>%
+  mutate(ki_67_por = as.numeric(ki_67_por))
+
 ##Datos RM--------
 
 #En Afectacion_meningea y Afectacion_epe hay un "9" que se clasificó como NA
@@ -330,7 +503,7 @@ Glioblastoma <- Glioblastoma %>%
                                   lobulo == "frontoparietal" ~ "frontal",
                                   lobulo == "frontotemporal" ~ "frontal",
                                   lobulo == "parietal" ~ " parietal", 
-                                  lobulo == "parietooccipital" ~ " parietal",
+                                  lobulo == "parietooccipital" ~ "parietal",
                                   lobulo == "parieto-temporal" ~"parietal",
                                   lobulo == "temporal" ~ "temporal",
                                   lobulo == "temporo-occipital" ~ "temporal",
@@ -344,7 +517,7 @@ Glioblastoma <- Glioblastoma %>%
                                   lobulo == "hipocampo" ~ "temporal", 
                                   lobulo == "transcalloso" ~ "cuerpo calloso",
                                   lobulo == "atrio ventricular" ~ "temporal", 
-                                  lobulo == "tronco" ~ "troco cerebral",
+                                  lobulo == "tronco" ~ "tronco cerebral",
                                   lobulo == "multiples" ~ "multiples")
   )
 
@@ -358,81 +531,156 @@ Glioblastoma <- Glioblastoma %>%
                                       Datos_pseudo_PGR == 1 ~ "si"))
 
 
+Glioblastoma <- Glioblastoma %>%
+  mutate(
+    Progresion_a1Lcon_TMZ = case_when(
+      Progresion_a1Lcon_TMZ == "0" ~ 0,
+      Progresion_a1Lcon_TMZ == "1" ~ 1,
+      Progresion_a1Lcon_TMZ %in% c("3", "4") ~ NA_real_,
+      TRUE ~ NA_real_
+    )
+  )
+
 ##Supervivencia------
 
-Glioblastoma_DB <- Glioblastoma %>% 
+Glioblastoma_DB <- Glioblastoma %>%
   
-  #Para poner NA en OS en casos que no cuadran
-  mutate(OS_mo = case_when(
-    tto_fech_inicio == "0" | 
-      is.na(tto_fech_inicio) | 
-      is.na(fecha_exitus) & is.na(seg_f_ultima_revision) |
-      Tto_esquema == "no tratado" |
-      Tto_esquema == "fallecido antes" ~ NA,
-    TRUE ~ OS_mo),
-    OS_days = case_when(
-      tto_fech_inicio == "0" | 
-        is.na(tto_fech_inicio) | 
-        is.na(fecha_exitus) & is.na(seg_f_ultima_revision) |
-        Tto_esquema == "no tratado" |
-        Tto_esquema == "fallecido antes" ~ NA,
-      TRUE ~ OS_days)
-    ) %>% 
+  # Edad
+  mutate(edad_dx = ifelse(edad_dx < 18 | edad_dx > 100, NA, edad_dx)
+  ) %>%
   
-  #Para poner NA en ILP en casos que no cuadran
-  mutate(ILP_TMZ_1L_mo = case_when(
-    tto_fech_inicio == "0" |
+  # OS
+  mutate(OS_days = case_when(
       is.na(tto_fech_inicio) |
-      is.na(Fecha_ILP_1aL_1avez) |
-      Tto_esquema == "no tratado" |
-      Tto_esquema == "fallecido antes" ~ NA,
-    TRUE ~ ILP_TMZ_1L_mo), 
-    ILP_TMZ_1L_days = case_when(
-      tto_fech_inicio == "0" |
-        is.na(tto_fech_inicio) |
+        (is.na(fecha_exitus) & is.na(seg_f_ultima_revision)) |
+        Tto_esquema %in% c("no tratado", "fallecido antes") |
+        OS_days < 0 ~ NA_real_,
+      TRUE ~ OS_days),
+    
+    OS_mo = case_when(is.na(tto_fech_inicio) |
+        (is.na(fecha_exitus) & is.na(seg_f_ultima_revision)) |
+        Tto_esquema %in% c("no tratado", "fallecido antes") |
+        OS_mo < 0 ~ NA_real_,
+      TRUE ~ OS_mo)
+  ) %>%
+  
+  # ILP
+  mutate(ILP_TMZ_1L_days = case_when(
+      is.na(tto_fech_inicio) |
         is.na(Fecha_ILP_1aL_1avez) |
-        Tto_esquema == "no tratado" |
-        Tto_esquema == "fallecido antes" ~ NA,
-      TRUE ~ ILP_TMZ_1L_days)
-    )
+        Tto_esquema %in% c("no tratado", "fallecido antes") |
+        ILP_TMZ_1L_days < 0 ~ NA_real_,
+      TRUE ~ ILP_TMZ_1L_days),
+    
+    ILP_TMZ_1L_mo = case_when(
+      is.na(tto_fech_inicio) |
+        is.na(Fecha_ILP_1aL_1avez) |
+        Tto_esquema %in% c("no tratado", "fallecido antes") |
+        ILP_TMZ_1L_mo < 0 ~ NA_real_,
+      TRUE ~ ILP_TMZ_1L_mo)
+  ) %>%
   
-##Corticoides
-
-#Convertir a numérico corticoides
-
-Glioblastoma_DB <- Glioblastoma_DB %>% 
-  mutate(across(c(DX_dosis_MIN, DX_dosis_cortis_MAX), as.numeric))
-
-
-###Queries-------
-#Calculé de nuevo la supervivencia y la PFS, hay cosas que no me cuadran
-
-
-
-OS_queries <- Glioblastoma %>% 
-  select(Campo1, nhc, exitus, fecha_exitus, seg_f_ultima_revision, Tto_esquema, tto_fech_inicio, OS_days, OS_mo) %>% 
-  filter(tto_fech_inicio == "0" | 
-           is.na(tto_fech_inicio) | 
-           is.na(fecha_exitus) & is.na(seg_f_ultima_revision) |
-           Tto_esquema == "no tratado" |
-           Tto_esquema == "fallecido antes")
-
-
-ILP_queries <- Glioblastoma %>%  
-  select(Campo1, nhc, Progresion_a1Lcon_TMZ, Tto_esquema, tto_fech_inicio, Fecha_ILP_1aL_1avez, ILP_TMZ_1L_days, ILP_TMZ_1L_mo) %>% 
-  filter(tto_fech_inicio == "0" |
-           is.na(tto_fech_inicio) |
-           is.na(Fecha_ILP_1aL_1avez) |
-           Tto_esquema == "no tratado" |
-           Tto_esquema == "fallecido antes")
+  # Corticoides
+  mutate(across(
+      c(DX_dosis_MIN, DX_dosis_cortis_MAX),
+      as.numeric)
+      ) %>%
   
+  # Excluir pacientes sin sexo o edad
+  drop_na(sexo) %>%
+  drop_na(edad_dx)
 
-setwd("M:/Glioblastoma/Glioblastoma_Blanca/Datasets")
+
+####Creo excel con los pacientes que hay que revisar-------- 
+
+
+#Revisar fallo de copia, de edad de diagnostico antes de fecha de nacimiento o menores de 18 o mayores de 100
+
+revisar_edad_sexo_dx <- Glioblastoma %>%
+  filter(
+    is.na(f_nacimiento) |
+      is.na(fecha_dx_AP) |
+      is.na(edad_dx) |
+      is.na(sexo) |
+      edad_dx < 18 |
+      edad_dx > 100 |
+      fecha_dx_AP < f_nacimiento
+  ) %>%
+  select(
+    Campo1,
+    nhc,
+    f_nacimiento,
+    fecha_dx_AP,
+    edad_dx
+  )
+
+
+
+#Revisar fallo de copia, exitus antes de fecha del tto o dx, tto sin fecha de inicio 
+
+revisar_fecha_os <- Glioblastoma %>%
+  filter(
+    fecha_exitus == f_nacimiento |
+      (!is.na(fecha_exitus) &
+         !is.na(fecha_dx_AP) &
+         fecha_exitus < fecha_dx_AP) |
+      (!is.na(fecha_exitus) &
+         !is.na(tto_fech_inicio) &
+         fecha_exitus < tto_fech_inicio) |
+      (!is.na(tto_esquema_linea1) &
+         is.na(tto_fech_inicio)) |
+      is.na(OS_days) |
+      OS_days < 0
+  ) %>%
+  select(
+    Campo1,
+    nhc,
+    Tto_esquema,
+    fecha_dx_AP,
+    tto_fech_inicio,
+    seg_f_ultima_revision,
+    fecha_exitus,
+    fecha_fin_OS,
+    OS_days,
+    OS_mo
+  )
+
+#Revisar problemas para calcular ILP , tto pero falta fecha de ini, fecha de progresión, ILP 0 o negativa, progresión anterior al inicio del tto
+
+revisar_fecha_ilp <- Glioblastoma %>%
+  filter(
+    (!is.na(Tto_esquema) &
+       is.na(tto_fech_inicio)) |
+      is.na(Fecha_ILP_1aL_1avez) |
+      is.na(ILP_TMZ_1L_days) |
+      ILP_TMZ_1L_days < 0 |
+      (!is.na(Fecha_ILP_1aL_1avez) &
+         !is.na(tto_fech_inicio) &
+         Fecha_ILP_1aL_1avez < tto_fech_inicio)
+  ) %>%
+  select(Campo1,
+    nhc,
+    Tto_esquema,
+    tto_fech_inicio,
+    Fecha_ILP_1aL_1avez,
+    ILP_TMZ_1L_days,
+    ILP_TMZ_1L_mo
+  )
+
+
 writexl::write_xlsx(
-  list("Glioblastoma_DB" = Glioblastoma_DB,  
-       "OS_queries" = OS_queries,
-       "ILP_queries" = ILP_queries),
-       "Glioblastoma_report.xlsx")
+  list("Glioblastoma_DB" = Glioblastoma_DB,
+    "revisar_edad_dx" = revisar_edad_sexo_dx,
+    "revisar_fecha_os" = revisar_fecha_os,
+    "revisar_fecha_ilp" = revisar_fecha_ilp),
+  here("Datasets/revision_pacientes.xlsx")
+)
+
+
+
+
+
+      
 
 ##A partir de aquí empecé a trabajar este archivo en el quarto file para hacer un reporte. Lo de abajo son las pruebas...
 
@@ -563,7 +811,7 @@ Tabla_resumen_sexo
 ##Supervivencia global -------
 
 Glioblastoma_DB <- read_xlsx(
-  here("Analisis", "Glioblastoma_report.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
+  here("Datasets", "revision_pacientes.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
 
 Glioblastoma_surv <- Glioblastoma_DB %>% 
   drop_na(exitus) %>% 
@@ -610,6 +858,18 @@ Glioblastoma_surv <- Glioblastoma_DB %>%
 
 Supervivencia_edad <- survfit(Surv(OS_mo, exitus)~edad_categoria,
                               data = Glioblastoma_surv)
+
+Supervivencia_sexo <- survfit(Surv(OS_mo, exitus) ~ sexo,
+  data = Glioblastoma_surv)
+
+Supervivencia_ik <- survfit(Surv(OS_mo, exitus) ~ ik_categoria,
+  data = Glioblastoma_surv)
+
+Supervivencia_global <- survfit(Surv(OS_mo, exitus) ~ 1,
+  data = Glioblastoma_surv)
+
+
+
 
 ggsurvplot(Supervivencia_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
            ylab = "Overall survival probability", xlab = "Time in months",
@@ -724,7 +984,7 @@ ggsurvplot(PFS_edad, font.x = c(20, "bold"), font.y = c(20, "bold"),
 
 #GRAFICOS supervivencia-----
 
-setwd("M:/Glioblastoma/Glioblastoma") #Fijar directorio
+setwd("M:/Glioblastoma/Glioblastoma_Blanca") #Fijar directorio
 #dir.create("Graficos/") #Para crear una carpeta
 
 pdf("Graficos/KaplanMeier.pdf", width = 16, height = 8, onefile = TRUE)
@@ -811,8 +1071,7 @@ Modelo1_strata3 <- coxph(Surv(OS_mo, exitus)~ edad_categoria + AP_CV_2 + Afectac
                            Resto_tumoral_RM_postquirurgica + Metilacion_MGMT_Resumen + ik_categoria + num_total_lineas, ties = "efron",
                          data = as.data.frame(Glioblastoma_surv))
 
-cox.zph(cox.zph(Modelo1_strata, transform = "identity"), transform = "identity")
-
+cox.zph(Modelo1_strata, transform = "identity")
 cox.zph(Modelo1_strata3)
 
 summary(Modelo1_strata2)
