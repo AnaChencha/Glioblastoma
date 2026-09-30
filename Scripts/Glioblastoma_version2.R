@@ -262,10 +262,8 @@ Glioblastoma$Sint_debut <- recode(Glioblastoma$Sint_debut,
 
 ##Antecedentes Patológicos------
 
-####Añadir definición de los AP
+##Añadir definición de los AP
 
-<<<<<<< HEAD
-=======
 Glioblastoma$AP_def <- recode(Glioblastoma$AP,
                               "1"="oncol",
                               "2" = "CV",
@@ -286,7 +284,6 @@ Glioblastoma$AP_def <- recode(Glioblastoma$AP,
                               "17" = "cv+neuro",
                               .default = "no especificado"
 )
->>>>>>> Pruebas_blanca
 
 ###SNC si o no-----
 
