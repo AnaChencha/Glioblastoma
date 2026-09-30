@@ -666,18 +666,20 @@ revisar_fecha_ilp <- Glioblastoma %>%
 
 
 writexl::write_xlsx(
-  list("Glioblastoma_DB" = Glioblastoma_DB,
+  list(
     "revisar_edad_dx" = revisar_edad_sexo_dx,
     "revisar_fecha_os" = revisar_fecha_os,
     "revisar_fecha_ilp" = revisar_fecha_ilp),
   here("Datasets/revision_pacientes.xlsx")
-)
+  )
 
+writexl::write_xlsx(
+  list(
+    "Glioblastoma_DB" = Glioblastoma_DB
+    ),
+  here("Datasets/Glioblastoma_report.xlsx")
+  )
 
-
-
-
-      
 
 ##A partir de aquí empecé a trabajar este archivo en el quarto file para hacer un reporte. Lo de abajo son las pruebas...
 
