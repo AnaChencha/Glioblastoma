@@ -30,7 +30,6 @@ source(here::here("Glioblastoma_dependencies.R"))
 #| include: false
 
 Glioblastoma_DB <- read_xlsx(
-  here("Datasets", "Glioblastoma_report.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
   here("Datasets", "revision_pacientes.xlsx"), sheet = "Glioblastoma_DB", col_names = TRUE)
 ```
 
